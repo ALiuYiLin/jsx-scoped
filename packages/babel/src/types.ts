@@ -4,7 +4,7 @@
  * scope 属性名优先级：
  *   1. scopeAttr（显式给定完整属性名）
  *   2. scopeHash + SCOPE_ATTR_PREFIX（data-v- 前缀由插件拼）
- *   3. componentFilePath → md5 截前 hashLength 位 → data-v-{hash}（默认路径）
+ *   3. componentFilePath → 相对 root 路径的 sha256 前 8 位 → data-v-{hash}
  */
 /** 自定义组件标签上注入的属性对：[属性名, 属性值] */
 export type ScopedAttr = (
@@ -21,8 +21,12 @@ export interface JsxScopedBabelOptions {
   scopeAttr?: string
   /** 仅 hash 部分，如 '3f2a9c1d'，插件会自动拼 data-v- 前缀。 */
   scopeHash?: string
-  /** hash 位数，默认 8（仅当由 componentFilePath 计算时生效） */
-  hashLength?: number
+  /**
+   * 项目根目录，用于 filepath 模式 hash：
+   * `sha256(normalize(path.relative(root, componentFilePath))).slice(0, 8)`。
+   * 缺省 `process.cwd()`；Vite 插件会传入 Vite 的 `config.root`。
+   */
+  root?: string
   /**
    * 自定义组件标签上注入的属性对。
    *

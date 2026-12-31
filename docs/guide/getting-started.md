@@ -6,7 +6,8 @@ description: 安装与接入 jsx-scoped —— vite 插件顺序、tsconfig 类�
 # 快速开始
 
 jsx-scoped 给 **JSX/TSX（React 等）** 提供 Vue-like 的组件级样式隔离：把组件文件
-绝对路径哈希成 `data-v-{hash}`，JSX 元素自动带上该属性，`*.scoped.*` / 内联
+相对项目根目录的路径按 Vue 官方 filepath 模式做 SHA-256、取前 8 位得到
+`data-v-{hash}`，JSX 元素自动带上该属性，`*.scoped.*` / 内联
 `<style scoped>` 编译后选择器追加 `[data-v-{hash}]`，规则只命中本组件 DOM。
 
 仓库内三个 npm 包分层协作：

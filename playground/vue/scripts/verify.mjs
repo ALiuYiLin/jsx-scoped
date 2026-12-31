@@ -5,7 +5,7 @@
  *   2. 走 dev（浏览器同款）HTTP 请求拉取 *.tsx 与虚拟 css 模块，断言 scoped 选择器。
  *
  * 断言的能力：
- *   - 本文件 JSX DOM 元素被注入 data-v-<hash>（hash = 组件文件绝对路径的 md5 前 8 位）；
+ *   - 本文件 JSX DOM 元素被注入 data-v-<hash>（hash = 相对项目根路径的 sha256 前 8 位）；
  *   - 内联 <style scoped> 被提取移除（不会渲染成真实 <style> 节点）；
  *   - 外部 *.scoped.* 导入被改写到虚拟 css 模块，且选择器追加了 [data-v-<hash>]；
  *   - 组件 scoped：子组件根元素默认拿到父级 data-v-<hash>
@@ -24,9 +24,9 @@ import { createServer } from 'vite'
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)))
 
-const demoScope = computeScopeAttr(path.join(root, 'src/demo/demo.tsx'))
-const cardScope = computeScopeAttr(path.join(root, 'src/demo/components/Card.tsx'))
-const pillScope = computeScopeAttr(path.join(root, 'src/demo/components/Pill.tsx'))
+const demoScope = computeScopeAttr(path.join(root, 'src/demo/demo.tsx'), root)
+const cardScope = computeScopeAttr(path.join(root, 'src/demo/components/Card.tsx'), root)
+const pillScope = computeScopeAttr(path.join(root, 'src/demo/components/Pill.tsx'), root)
 
 /** 取「带某个 class 的元素」的开标签，避免依赖属性书写顺序 */
 function openingTag(html, tagName, className) {

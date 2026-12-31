@@ -11,7 +11,6 @@
   属性换成 `scopedId` 等任意属性对；DOM 元素始终注入 `data-v-{hash}`；
 - 移除 `componentScoped`、`scopedIdAttributeName`，并移除 Vite 插件的
   `warnMultiScopedImport`；
-- Vite 插件的 `scopeHashLength` 缩短为 `hashLength`，
-  `directScopedAttributeName` 缩短为 `directAttr`（Babel 包同步）；
+- `directScopedAttributeName` 缩短为 `directAttr`（Babel 包同步）；
 - 每个组件只允许导入一个外部 `*.scoped.*` 文件，多出的直接抛错；内联
   `<style scoped>` 不参与该限制，可继续自由组织。

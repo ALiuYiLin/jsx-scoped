@@ -1,7 +1,7 @@
 {
   "name": "@10coding/postcss-jsx-scoped",
   "version": "0.2.0",
-  "description": "PostCSS plugin for Vue-like scoped styles in JSX/TSX: appends [data-v-{hash}] attribute selectors to CSS selectors",
+  "description": "PostCSS plugin for Vue-like scoped styles in JSX/TSX; selector rules vendored from @vue/compiler-sfc",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -15,7 +15,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "sideEffects": false,
   "engines": {

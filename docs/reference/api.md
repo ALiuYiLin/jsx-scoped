@@ -11,14 +11,14 @@ description: jsx-scoped 三包 API —— plugin-jsx-scoped（babel 插件 + has
 
 ```ts
 interface JsxScopedBabelOptions {
-  /** 组件文件绝对路径，默认用它计算 data-v-{hash} */
+  /** 组件文件路径，默认用它计算 data-v-{hash} */
   componentFilePath?: string
   /** 完整 scope 属性名，如 'data-v-3f2a9c1d'（优先级最高） */
   scopeAttr?: string
   /** 仅 hash 部分，如 '3f2a9c1d'，自动补 data-v- 前缀 */
   scopeHash?: string
-  /** hash 位数，默认 8 */
-  hashLength?: number
+  /** 项目根目录（计算相对路径 hash），缺省 process.cwd() */
+  root?: string
   /** 自定义组件标签上注入的属性对，默认直接注入 [`data-v-${hash}`, ''] */
   scopedAttr?: (hash: string) => readonly [name: string, value: string]
   /** direct-scoped marker 属性名，默认 'direct-scoped' */
@@ -27,27 +27,31 @@ interface JsxScopedBabelOptions {
 ```
 
 scope 属性名优先级：显式 `scopeAttr` > `scopeHash`（拼前缀）>
-`componentFilePath`（md5 截前 8 位）。三者都不传则抛错。
+`componentFilePath`（相对 `root` 的 SHA-256 前 8 位）。三者都不传则抛错。
 
 ### hash 工具函数
 
 ```ts
 import {
-  generateScopeHash,      // (filePath, len=8) => 'aa80bcf8'
-  createScopeAttr,        // (hash) => 'data-v-aa80bcf8'
-  computeScopeAttr,       // (filePath, len=8) => 'data-v-aa80bcf8'
+  generateScopeHash,      // (filePath, root?) => 8 位 sha256
+  createScopeAttr,        // (hash) => 'data-v-{hash}'
+  computeScopeAttr,       // (filePath, root?) => 'data-v-{hash}'
   normalizeComponentPath, // Windows 反斜杠归一化为 '/'
 } from '@10coding/plugin-jsx-scoped'
 ```
 
 ## @10coding/postcss-jsx-scoped
 
+选择器改写规则内置自 Vue 3.5.43 `@vue/compiler-sfc` 的 scoped PostCSS 插件
+（MIT），行为与 Vue SFC `<style scoped>` 一致。
+
 ```ts
+import postcss from 'postcss'
 import postcssJsxScoped from '@10coding/postcss-jsx-scoped' // PostCSS 插件（默认导出）
 import { transformScopedCss } from '@10coding/postcss-jsx-scoped'
 
-// 同步：返回追加好 [data-v-aa80bcf8] 的 css 文本
-const css = transformScopedCss(source, 'data-v-aa80bcf8', { from: 'x.css' })
+// 异步：返回追加好 scope 属性的 css 文本
+const css = await transformScopedCss(source, 'data-v-3f2a9c1d', { from: 'x.css' })
 ```
 
 `transformScopedCss(css, scopeAttr, options?)` 的 options：
@@ -55,21 +59,30 @@ const css = transformScopedCss(source, 'data-v-aa80bcf8', { from: 'x.css' })
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | `from` | `string` | 文件名（sourcemap / 报错定位用） |
-| `prefix` | `string` | 属性前缀，默认 `data-v-` |
-| `scopeKeyframes` | `boolean` | 是否改写 scoped 内 `@keyframes` 动画名，默认 `true` |
 
-选择器宏（仅函数式写法）：
+PostCSS 插件工厂选项：`scopeAttr`、`scopeHash`、`resolveScope(from)`。
+与 Vue 一致，最终属性名固定为 `data-v-xxxxxxxx`。
+
+选择器规则（与 Vue 一致）：
 
 ```css
-.parent :deep(.child) { }   /* → .parent[data-v-x] .child（进入子组件作用域） */
-.card :global(.ant-btn) { } /* → .card[data-v-x] .ant-btn（括号内跳出作用域） */
+.parent :deep(.child) { }    /* → .parent[data-v-x] .child */
+:deep(.child) { }            /* → [data-v-x] .child */
+:global(.foo) { }            /* → .foo */
+:slotted(.foo) { }           /* → .foo[data-v-x-s]（仅 CSS 侧） */
 ```
 
-`@keyframes` 改名：scoped 内动画名追加 `-{scopeAttr}`，并同步 `animation` /
-`animation-name` 引用。`>>>`、`/deep/`、`::v-deep`、无括号 `:deep .x` 等旧写法
-不做特殊处理。
+- `:deep()` / `::v-deep()`、`:global()` / `::v-global()`、`:slotted()` /
+  `::v-slotted()` 均支持；`>>>`、`/deep/` 老写法仍可用但会输出弃用告警；
+- `:is()` / `:where()` / `:not()` / `:has()` 会递归处理，并支持其中嵌套 `:deep()`；
+- `*`、尾部伪元素、原生 CSS nesting 均按 Vue 的规则处理；
+- `@keyframes` 名追加 `-{shortId}`（不再带 `data-v-` 前缀），`animation` /
+  `animation-name` 引用同步改写；没有关闭开关；
+- 与 Vue 一样，本插件不保证重复执行幂等；`>>>`、`::v-deep` 等旧写法的兼容行为
+  也以 Vue 为准；
+- `:slotted()` 目前只有 CSS 侧 `-s` 属性支持，JSX 侧尚未注入对应 DOM 属性。
 
-追加规则见 [原理：CSS 追加规则细节](/guide/architecture#css-追加规则细节)。
+完整规则见 [PostCSS README](https://github.com/ALiuYiLin/jsx-scoped/blob/master/packages/postcss/README.md)。
 
 ## @10coding/vite-plugin-jsx-scoped
 
@@ -77,8 +90,6 @@ const css = transformScopedCss(source, 'data-v-aa80bcf8', { from: 'x.css' })
 
 ```ts
 interface JsxScopedViteOptions {
-  /** hash 位数（md5(组件文件绝对路径) 截取长度），默认 8 */
-  hashLength?: number
   /** 自定义组件标签上注入的属性对；默认直接注入 data-v-{hash} */
   scopedAttr?: (hash: string) => readonly [name: string, value: string]
   /** direct-scoped marker 属性名，默认 'direct-scoped' */
@@ -91,6 +102,11 @@ interface JsxScopedViteOptions {
 ```
 
 优先级：显式 `registry` > `isolated: true`（新建）> 进程级默认单例。
+
+scope hash 采用 Vue 官方 `componentIdGenerator: 'filepath'` 模式：
+`sha256(normalize(path.relative(root, componentFilePath))).slice(0, 8)`。
+Vite 插件使用 `config.root`；未绑定 Vite config 的编程式 pipeline 使用
+`process.cwd()`。
 
 ### scoped 样式导入的路径解析
 
@@ -120,7 +136,7 @@ import {
   parseVirtualId,
 } from '@10coding/vite-plugin-jsx-scoped'
 
-const core = createJsxScopedPipeline() // 默认共享进程级 registry
+const core = createJsxScopedPipeline() // 默认共享进程级 registry；未绑定配置时 root = process.cwd()
 const result = core.transform(tsxText, '/abs/path/page.md')
 // result: TransformScopedResult
 // {
@@ -141,9 +157,9 @@ const parsed = parseVirtualId(result.virtualIds[0])
 
 ### JsxScopedRegistry（会话状态）
 
-持有 5 份状态：`cssOwners`（文件归属）、`virtualModulesByCss` 与
+持有 6 份状态：`cssOwners`（文件归属）、`virtualModulesByCss` 与
 `inlineModulesByComponent`（HMR 失效映射）、`inlineSourcesByComponent`
-（内联样式登记）、`warnedKeys`（提示去重）。
+（内联样式登记）、`scopeHashes`（filepath hash 缓存）、`warnedKeys`（提示去重）。
 
 ```ts
 const R = createJsxScopedRegistry()  // 全新独立 registry（显式共享给多个实例用）

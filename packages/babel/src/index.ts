@@ -1,7 +1,6 @@
 import {
   createScopeAttr,
   generateScopeHash,
-  DEFAULT_HASH_LENGTH,
   SCOPE_ATTR_PREFIX,
 } from './hash'
 import type {
@@ -50,17 +49,17 @@ function resolveScope(options: JsxScopedBabelOptions): {
   scopeAttr: string
   scopeHash: string
 } {
-  const hashLength = options.hashLength ?? DEFAULT_HASH_LENGTH
+  const root = options.root ?? process.cwd()
 
   let scopeHash: string | undefined
   if (options.scopeHash) {
     scopeHash = options.scopeHash
   } else if (!options.scopeAttr && options.componentFilePath) {
-    scopeHash = generateScopeHash(options.componentFilePath, hashLength)
+    scopeHash = generateScopeHash(options.componentFilePath, root)
   } else if (options.scopeAttr?.startsWith(SCOPE_ATTR_PREFIX)) {
     scopeHash = options.scopeAttr.slice(SCOPE_ATTR_PREFIX.length)
   } else if (options.componentFilePath) {
-    scopeHash = generateScopeHash(options.componentFilePath, hashLength)
+    scopeHash = generateScopeHash(options.componentFilePath, root)
   }
 
   const scopeAttr = options.scopeAttr ?? (scopeHash ? createScopeAttr(scopeHash) : undefined)

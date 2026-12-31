@@ -4,7 +4,6 @@ import path from 'node:path'
 import { transformSync, type PluginItem } from '@babel/core'
 import jsxScopedBabelPlugin, {
   analyzeScopedUsage,
-  computeScopeAttr,
   createScopeAttr,
   generateScopeHash,
   type ScopedInlineStyle,
@@ -21,7 +20,8 @@ export type { ScopedAttr }
 
 /**
  * 会话级共享状态集合(「scoped 文件归属」「HMR 失效映射」「内联样式登记」
- * 「提示去重」),可在多个 {@link JsxScopedPipeline} / Vite 插件实例间共享。
+ * 「filepath hash 缓存」「提示去重」),可在多个 {@link JsxScopedPipeline} /
+ * Vite 插件实例间共享。
  *
  * 通常无需手动构造,直接用 {@link createJsxScopedRegistry} 新建,
  * 或通过默认单例 {@link getDefaultJsxScopedRegistry} 参与进程级共享。
@@ -47,6 +47,8 @@ export interface JsxScopedRegistry {
   inlineModulesByComponent: Map<string, string[]>
   /** componentFilePath → transform 时登记的 <style scoped> 内容(文档序) */
   inlineSourcesByComponent: Map<string, ScopedInlineStyle[]>
+  /** componentFilePath → transform 时生成的 filepath hash(供 load 跨 root 复用) */
+  scopeHashes: Map<string, string>
   /** 去重提示 key(避免 HMR 反复 transform 时刷屏) */
   warnedKeys: Set<string>
   /**
@@ -72,6 +74,7 @@ export function createJsxScopedRegistry(): JsxScopedRegistry {
     virtualModulesByCss: new Map<string, string[]>(),
     inlineModulesByComponent: new Map<string, string[]>(),
     inlineSourcesByComponent: new Map<string, ScopedInlineStyle[]>(),
+    scopeHashes: new Map<string, string>(),
     warnedKeys: new Set<string>(),
     reset: () => clear(),
     dispose: () => clear(),
@@ -81,6 +84,7 @@ export function createJsxScopedRegistry(): JsxScopedRegistry {
     registry.virtualModulesByCss.clear()
     registry.inlineModulesByComponent.clear()
     registry.inlineSourcesByComponent.clear()
+    registry.scopeHashes.clear()
     registry.warnedKeys.clear()
   }
   return registry
@@ -104,11 +108,6 @@ export function getDefaultJsxScopedRegistry(): JsxScopedRegistry {
  * @10coding/vite-plugin-jsx-scoped 配置项
  */
 export interface JsxScopedViteOptions {
-  /**
-   * scope hash 位数（md5(组件文件绝对路径) 截取长度）。
-   * @default 8
-   */
-  hashLength?: number
   /**
    * 自定义组件标签上注入的属性对。
    *
@@ -322,8 +321,8 @@ function pushMap(map: Map<string, string[]>, key: string, value: string): void {
  *
  * Vite 插件默认创建并使用本实例;外部管线(如 vitepress 的 md→TSX 编译)可
  * 直接 `pipeline.transform(tsxCode, componentFilePath)`:
- *  - componentFilePath 可以是真实 tsx,也可以是 md 的绝对路径(仅作 hash 种子
- *    与相对导入解析基准,不需要是可解析的 JSX 文件);
+ *  - componentFilePath 可以是真实 tsx,也可以是 md 的路径(用于计算相对项目
+ *    根目录的 filepath hash 与解析相对导入,不需要是可解析的 JSX 文件);
  *  - 内联 <style scoped> 的内容在 transform 时登记,虚拟 css load 不再依赖
  *    "重读磁盘组件文件",因此也适用于"源码并非磁盘原文件"的场景。
  *
@@ -343,7 +342,6 @@ function pushMap(map: Map<string, string[]>, key: string, value: string): void {
  */
 export class JsxScopedPipeline {
   readonly options: JsxScopedViteOptions
-  readonly hashLength: number
   /** 会话级共享状态(默认进程级单例;见 {@link createJsxScopedRegistry}) */
   readonly registry: JsxScopedRegistry
 
@@ -351,7 +349,6 @@ export class JsxScopedPipeline {
 
   constructor(options: JsxScopedViteOptions = {}) {
     this.options = options
-    this.hashLength = options.hashLength ?? 8
     // registry 优先于 isolated(显式共享 > 全新隔离 > 进程级默认单例)
     this.registry =
       options.registry ??
@@ -401,6 +398,7 @@ export class JsxScopedPipeline {
     const key = normalizePath(componentFilePath.split('?')[0] ?? componentFilePath)
     this.registry.inlineModulesByComponent.delete(key)
     this.registry.inlineSourcesByComponent.delete(key)
+    this.registry.scopeHashes.delete(key)
   }
 
   /**
@@ -490,8 +488,10 @@ export class JsxScopedPipeline {
       )
     }
 
-    const scopeHash = generateScopeHash(normalizedComponent, this.hashLength)
+    const root = this.config?.root ?? process.cwd()
+    const scopeHash = generateScopeHash(normalizedComponent, root)
     const scopeAttr = createScopeAttr(scopeHash)
+    this.registry.scopeHashes.set(normalizedComponent, scopeHash)
 
     // ---- 1) 外部 *.scoped.* 导入:解析真实路径 + 多组件共享校验 ----
     const scopedImportMap = new Map<string, string>()
@@ -552,6 +552,7 @@ export class JsxScopedPipeline {
             jsxScopedBabelPlugin,
             {
               componentFilePath: normalizedComponent,
+              root,
               scopeHash,
               scopeAttr,
               scopedAttr: this.options.scopedAttr,
@@ -618,7 +619,10 @@ export class JsxScopedPipeline {
     const parsed = parseVirtualId(rawId)
     if (!parsed) return null
 
-    const scopeAttr = computeScopeAttr(parsed.componentFilePath, this.hashLength)
+    const scopeHash =
+      this.registry.scopeHashes.get(parsed.componentFilePath) ??
+      generateScopeHash(parsed.componentFilePath, this.config?.root ?? process.cwd())
+    const scopeAttr = createScopeAttr(scopeHash)
 
     if (parsed.kind === 'file') {
       const raw = await fs.readFile(parsed.cssRealPath, 'utf8')

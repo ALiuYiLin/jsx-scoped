@@ -1,6 +1,7 @@
 // @10coding/plugin-jsx-scoped 冒烟验证
 // 用法：pnpm test（= build + node scripts/verify.mjs）
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { transformSync } from '@babel/core'
 import jsxScopedPlugin, {
   computeScopeAttr,
@@ -8,6 +9,7 @@ import jsxScopedPlugin, {
   analyzeScopedUsage,
 } from '../dist/index.js'
 
+const ROOT = 'E:/proj'
 const FILE = 'E:/proj/src/demo.tsx'
 
 function transform(code, options = {}, filename = FILE) {
@@ -16,7 +18,7 @@ function transform(code, options = {}, filename = FILE) {
     babelrc: false,
     configFile: false,
     parserOpts: { plugins: ['typescript', 'jsx'] },
-    plugins: [[jsxScopedPlugin, { componentFilePath: filename, ...options }]],
+    plugins: [[jsxScopedPlugin, { componentFilePath: filename, root: ROOT, ...options }]],
   }).code
 }
 
@@ -34,8 +36,8 @@ export function Demo(props: { title: string }) {
   )
 }
 `
-const scopeHash = generateScopeHash(FILE)
-const scopeAttr = computeScopeAttr(FILE)
+const scopeHash = generateScopeHash(FILE, ROOT)
+const scopeAttr = computeScopeAttr(FILE, ROOT)
 const out1 = transform(code1)
 assert.equal(out1.includes(scopeAttr), true, '输出中应包含 scope 属性')
 assert.match(out1, /<section [^>]*data-v-[0-9a-f]{8}/, 'section 应注入')
@@ -80,10 +82,16 @@ assert.match(
 )
 
 // ---------- 3. hash 确定性 & 路径唯一性 ----------
-assert.equal(generateScopeHash(FILE), generateScopeHash(FILE))
-assert.equal(generateScopeHash(FILE).length, 8)
-assert.notEqual(generateScopeHash(FILE), generateScopeHash('E:/proj/src/other.tsx'))
-assert.ok(/^data-v-[0-9a-f]{8}$/.test(computeScopeAttr(FILE)))
+assert.equal(generateScopeHash(FILE, ROOT), scopeHash)
+assert.equal(scopeHash.length, 8)
+assert.equal(
+  scopeHash,
+  createHash('sha256').update('src/demo.tsx').digest('hex').slice(0, 8),
+  'filepath 模式：sha256(相对项目根的路径) 前 8 位',
+)
+assert.notEqual(scopeHash, generateScopeHash('E:/proj/src/other.tsx', ROOT))
+assert.notEqual(scopeHash, generateScopeHash(FILE, 'E:/other-root'), 'root 改变时相对路径改变')
+assert.ok(/^data-v-[0-9a-f]{8}$/.test(computeScopeAttr(FILE, ROOT)))
 
 // ---------- 4. 同名属性覆盖（值被重置、且不重复添加） ----------
 const out4 = transform(`const a = <div ${scopeAttr}="old" className="x" />`)

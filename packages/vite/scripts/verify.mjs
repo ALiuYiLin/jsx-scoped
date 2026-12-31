@@ -1,12 +1,14 @@
 // @10coding/vite-plugin-jsx-scoped 编排层冒烟验证
 // 用法：pnpm test（= build + node scripts/verify.mjs）
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import {
   createJsxScopedPipeline,
+  createJsxScopedRegistry,
   parseVirtualId,
 } from '../dist/index.js'
 
@@ -15,11 +17,17 @@ const component = path.join(tmp, 'Demo.tsx')
 const cssFile = path.join(tmp, 'demo.scoped.scss')
 const sharedCss = path.join(tmp, 'shared.scoped.css')
 
+function pipelineAtRoot(options = {}, root = tmp) {
+  const pipeline = createJsxScopedPipeline({ isolated: true, ...options })
+  pipeline.bindViteConfig({ root })
+  return pipeline
+}
+
 try {
   await writeFile(cssFile, '$color: red;\n.card { color: $color; }\n', 'utf8')
   await writeFile(sharedCss, '.shared { color: blue; }\n', 'utf8')
 
-  const pipeline = createJsxScopedPipeline({ isolated: true })
+  const pipeline = pipelineAtRoot()
   const source = `
 import './demo.scoped.scss'
 import Child from './Child'
@@ -40,6 +48,11 @@ export default function Demo() {
   assert.equal(result.enabled, true)
   assert.equal(result.warnings.length, 0, '一个外部文件 + 多个内联块不应再产生多资源警告')
   assert.equal(result.virtualIds.length, 3, '1 个外部 + 2 个内联虚拟模块')
+  assert.equal(
+    result.scopeHash,
+    createHash('sha256').update('Demo.tsx').digest('hex').slice(0, 8),
+    'filepath 模式：sha256(相对 Vite root 的路径) 前 8 位',
+  )
   assert.match(result.code, /<section [^>]*data-v-[0-9a-f]{8}/, 'DOM 注入 data-v')
   assert.match(result.code, /<Child [^>]*data-v-[0-9a-f]{8}=""/, '自定义组件默认注入 data-v')
   assert.doesNotMatch(result.code, /<Child [^>]*scopedId=/, '默认不再注入 scopedId')
@@ -70,8 +83,7 @@ export default function Demo() {
   assert.match(inlineScss, /\.b \.c\[data-v-[0-9a-f]{8}\]/, '内联 scss 先编译再追加')
 
   // ---------- 4. scopedAttr 回调 ----------
-  const custom = createJsxScopedPipeline({
-    isolated: true,
+  const custom = pipelineAtRoot({
     scopedAttr: (hash) => ['scopedId', hash],
   })
   const customized = custom.transform(source, component)
@@ -105,7 +117,7 @@ export default () => <div />
   )
 
   // ---------- 7. 同一份外部 scoped 文件不能被多个组件导入 ----------
-  const ownerA = createJsxScopedPipeline({ isolated: true })
+  const ownerA = pipelineAtRoot()
   ownerA.transform(`import './shared.scoped.css'\nexport default () => <div />`, path.join(tmp, 'A.tsx'))
   assert.throws(
     () => ownerA.transform(`import './shared.scoped.css'\nexport default () => <div />`, path.join(tmp, 'B.tsx')),
@@ -113,10 +125,36 @@ export default () => <div />
     '同一份 scoped 文件被多个组件导入应报错',
   )
 
-  // ---------- 8. hashLength 生效 ----------
-  const short = createJsxScopedPipeline({ isolated: true, hashLength: 4 })
-  const shortResult = short.transform(`import './demo.scoped.scss'\nexport default () => <div />`, component)
-  assert.match(shortResult.scopeAttr, /^data-v-[0-9a-f]{4}$/, 'hashLength 应控制 hash 长度')
+  // ---------- 8. filepath hash 只依赖 root 相对路径，不依赖源码内容 ----------
+  const samePathAnotherSource = pipeline.transform(
+    `import './demo.scoped.scss'\nexport default () => <main>changed</main>`,
+    component,
+  )
+  assert.equal(samePathAnotherSource.scopeHash, result.scopeHash, '源码变化不影响 dev/build 的 filepath hash')
+
+  const nestedComponent = path.join(tmp, 'src', 'deep', 'Nested.tsx')
+  const nested = pipeline.transform(
+    `import './demo.scoped.scss'\nexport default () => <div />`,
+    nestedComponent,
+  )
+  assert.equal(
+    nested.scopeHash,
+    createHash('sha256').update('src/deep/Nested.tsx').digest('hex').slice(0, 8),
+    'hash 使用相对 root 的路径并按 / 归一化',
+  )
+
+  // ---------- 9. 跨实例 load：即使 root 不同，也沿用 transform 时登记的 hash ----------
+  const sharedRegistry = createJsxScopedRegistry()
+  const producer = createJsxScopedPipeline({ registry: sharedRegistry })
+  producer.bindViteConfig({ root: tmp })
+  const consumer = createJsxScopedPipeline({ registry: sharedRegistry })
+  consumer.bindViteConfig({ root: path.dirname(tmp) })
+  const produced = producer.transform(source, component)
+  const crossRootCss = await consumer.load(produced.virtualIds[0])
+  assert.ok(
+    crossRootCss.includes(`[${produced.scopeAttr}]`),
+    '不同 root 的 pipeline 通过共享 registry 加载时，应使用 transform 时的 hash',
+  )
 
   console.log('✓ verify passed')
   console.log('  default component attr:', result.code.match(/<Child [^>]+>/)?.[0])

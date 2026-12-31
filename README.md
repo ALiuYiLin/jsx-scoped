@@ -2,12 +2,14 @@
 
 让 React 等 JSX 框架获得 **Vue SFC scoped** 一样的样式隔离能力：
 
-- Scope 种子是 **组件文件（.tsx/.jsx）的绝对路径**，而不是样式文件路径；
+- Scope hash 采用 Vue 官方 `componentIdGenerator: 'filepath'` 模式：
+  **项目根目录相对路径 → SHA-256 → 前 8 位**，开发与生产一致；
 - 组件内所有 JSX DOM 元素自动注入唯一属性 `data-v-xxxxxxxx`；
 - 组件关联的 `*.scoped.{css,scss,sass,less}` 样式与内联 `<style scoped>`，
   所有选择器自动追加 `[data-v-xxxxxxxx]`；
 - 支持外部样式导入 + 内联 `<style scoped>`（含 `lang="scss"/"less"/...`），
   支持 css / scss / sass / less。
+- CSS 选择器改写内置自 Vue 3.5.43 的 scoped PostCSS 插件，规则与 Vue 保持一致。
 
 ## 仓库结构（pnpm monorepo + tsup）
 
@@ -23,7 +25,7 @@ jsx-scoped/
    └─ vue/       → Vue JSX 示例（Vue 3 + @vitejs/plugin-vue-jsx）
 ```
 
-> 框架无关性：管线在 JSX AST 层工作（hash 种子 = 组件文件路径、注入属性/提取内联
+> 框架无关性：管线在 JSX AST 层工作（hash 种子 = 相对项目根的组件路径、注入属性/提取内联
 > style、css 选择器追加），不依赖具体运行时——React、Solid、Vue JSX 示例均已实测通过
 > （Vue 侧还额外验证了 `verify` 脚本：dev SSR 渲染断言 + dev HTTP 拉取虚拟 css 模块）。
 
@@ -233,10 +235,10 @@ export default function Demo() {
 
 | 阶段 | 输入 | 动作 | 输出 |
 | --- | --- | --- | --- |
-| 1. Vite transform 扫描 | tsx/jsx 源码 + 文件绝对路径 | 匹配 `*.scoped.(css\|scss\|sass\|less)` 导入、扫描 `<style scoped>`；命中即用 **md5(组件文件路径)** 前 8 位生成 `data-v-{hash}` 并登记 | 标记开启 + ComponentScopeInfo |
+| 1. Vite transform 扫描 | tsx/jsx 源码 + 组件路径 + Vite root | 匹配 `*.scoped.(css\|scss\|sass\|less)` 导入、扫描 `<style scoped>`；命中即用 **sha256(相对 root 的组件路径)** 前 8 位生成 `data-v-{hash}` 并登记 | 标记开启 + ComponentScopeInfo |
 | 2. Babel 插件（@10coding/plugin-jsx-scoped） | JSX AST + 组件路径/scopeAttr | 给 JSX DOM 元素注入 `data-v-{hash}`；自定义组件默认同样注入 `data-v-{hash}`，可用 `scopedAttr` 换成自定义属性对；跳过 Fragment、文本、`<style>`；同名属性覆盖 | 修改后的 JSX AST |
 | 3. 样式编译（Vite 插件 load） | 样式资源 + ComponentScopeInfo | scss/sass → sass；less → less；css 直用；**先编译成普通 CSS** | 纯 CSS |
-| 4. PostCSS 插件（@10coding/postcss-jsx-scoped） | CSS AST + scopeAttr | 每条普通选择器末尾追加 `[data-v-{hash}]`；@media/@supports 内正常；@keyframes 帧、@page 不追加；伪元素保持在属性之后 | 最终 scoped CSS |
+| 4. PostCSS 插件（@10coding/postcss-jsx-scoped） | CSS AST + scopeAttr | 内置 Vue 3.5.43 scoped 插件：普通选择器、`:deep/:slotted/:global`、容器伪类、通配符、`@keyframes` 等规则均与 Vue 一致 | 最终 scoped CSS |
 
 > 在 Vite 中，第 3、4 步由 `@10coding/vite-plugin-jsx-scoped` 的虚拟 css 模块完成：
 > 组件里的 scoped 导入被改写到虚拟模块，load 阶段读原文件 → 预处理 → 交给
@@ -247,8 +249,8 @@ export default function Demo() {
 
 ```ts
 interface ComponentScopeInfo {
-  componentFilePath: string // tsx 组件绝对路径
-  scopeHash: string         // md5(路径) 前 8 位
+  componentFilePath: string // 组件文件路径
+  scopeHash: string         // sha256(相对项目根的路径) 前 8 位
   scopeAttr: string         // 完整属性名 data-v-xxxxxxxx
   styleResources: Array<{
     type: 'external-file' | 'inline-style'
@@ -276,8 +278,6 @@ interface ComponentScopeInfo {
 
 ```ts
 interface JsxScopedViteOptions {
-  /** scope hash 位数，默认 8 */
-  hashLength?: number
   /** 自定义组件标签上注入的属性对，默认 (hash) => [`data-v-${hash}`, ''] */
   scopedAttr?: (hash: string) => readonly [name: string, value: string]
   /** 「变量当标签」marker 属性名，默认 'direct-scoped' */

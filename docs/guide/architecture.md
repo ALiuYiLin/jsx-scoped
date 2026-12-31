@@ -10,7 +10,7 @@ description: jsx-scoped 工作原理 —— 双链路只在 hash 对齐、hash �
 ```
 JSX 侧(transform)                         CSS 侧(虚拟模块 load)
 ─────────────────────                    ──────────────────────────
-组件文件路径 ──md5→ data-v-{hash}        *.scoped.scss / <style scoped>
+相对 root 的路径 ──sha256→ data-v-{hash}  *.scoped.scss / <style scoped>
         │                                       │ 读源码 / 取登记内容
         │  Babel 注入：                        ▼
         │   DOM 元素 → data-v-{hash}=""   sass / less 先编译成普通 CSS
@@ -21,13 +21,16 @@ JSX 侧(transform)                         CSS 侧(虚拟模块 load)
                           ↑ 同一把 hash，两处互不耦合
 ```
 
-- **种子 = 组件文件绝对路径**（不是样式文件路径）：同一组件的全部 scoped 资源共用
-  一把；不同文件路径 → 不同 hash → 互不泄漏。md 页面场景则是页面 md 文件路径。
+- **种子 = 相对项目根目录的组件文件路径**（Vue 官方 filepath 模式）：
+  `sha256(normalize(path.relative(root, componentFilePath))).slice(0, 8)`。
+  同一组件的全部 scoped 资源共用一把；不同文件路径 → 不同 hash → 互不泄漏。
+  md 页面场景则是页面 md 文件路径。
 - **JSX 侧**（`@10coding/plugin-jsx-scoped` + Vite 包的 extractor）：命中
   `.scoped.(css|scss|sass|less)` 导入或 `<style scoped>` 即开启，Babel 负责注入属性，
   extractor 负责改写导入、提取内联样式。
-- **CSS 侧**（`@10coding/postcss-jsx-scoped`）：样式被改写为**虚拟 `.css` 模块**
-  的 import，由 vite 插件 `load` 时处理（见下）。
+- **CSS 侧**（`@10coding/postcss-jsx-scoped`）：选择器规则内置自 Vue 3.5.43
+  scoped PostCSS 插件；样式被改写为**虚拟 `.css` 模块**的 import，由 vite 插件
+  `load` 时处理（见下）。
 
 ## 虚拟 css 模块的 load 流程
 
@@ -81,8 +84,18 @@ CSS 处理而不二次预处理。
 
 ## CSS 追加规则细节
 
-- 规则选择器末尾追加属性（逗号列表逐段追加）；
-- **伪元素保持在属性之后**：`.btn::before` → `.btn[data-v-x]::before`
-  （旧式单冒号伪元素同规则处理）；
-- `@keyframes` 帧选择器（`from`/`to`/百分比）、`@page` **不追加**；`@import` 保留；
-- 选择器已含同一属性时跳过 → 幂等、可安全重复处理。
+规则直接内置自 Vue 3.5.43 `@vue/compiler-sfc` 的 scoped PostCSS 插件，行为与
+Vue SFC `<style scoped>` 一致，包括：
+
+- 普通选择器、逗号列表、伪类 / 伪元素；
+- `:is()` / `:where()` / `:not()` / `:has()` 的递归处理；
+- `:deep()` / `::v-deep()`、`:global()` / `::v-global()`、`:slotted()` /
+  `::v-slotted()`，以及 `>>>`、`/deep/` 旧写法的兼容（会输出弃用告警）；
+- 通配符 `*`、原生 CSS nesting、`@keyframes` 改名与 `animation` 引用同步；
+- `@media` / `@supports` / `@layer` / `@container` 内规则正常处理，
+  `@keyframes` 帧选择器与 `@page` 不追加属性；
+- 与 Vue 一样只应处理一次，不保证重复执行幂等。
+
+`:slotted()` 目前只有 CSS 侧对齐 Vue（生成 `[data-v-x-s]`），JSX 侧尚未注入
+对应 DOM 属性；完整规则见
+[packages/postcss/README.md](https://github.com/ALiuYiLin/jsx-scoped/blob/master/packages/postcss/README.md)。

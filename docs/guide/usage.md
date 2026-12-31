@@ -7,10 +7,10 @@ description: jsx-scoped 用法细节 —— 默认 data-v 注入、组件 scoped
 
 ## 默认注入
 
-组件的 scope 属性由**组件文件绝对路径**生成：
+组件的 scope 属性使用 Vue 官方 `componentIdGenerator: 'filepath'` 模式生成：
 
 ```text
-md5(组件绝对路径) → 取前 8 位 hash → data-v-{hash}
+normalize(path.relative(root, 组件路径)) → sha256 → 取前 8 位 → data-v-{hash}
 ```
 
 JSX 里两类元素都会默认注入：
@@ -161,12 +161,21 @@ export default function Demo() {
 
 ## CSS 追加规则与边界
 
-- 规则选择器末尾追加属性（逗号列表逐段追加）；`@media/@supports/@layer/@container`
-  内正常生效；
-- **伪元素保持在属性之后**：`.btn::before` → `.btn[data-v-x]::before`；
-- `@keyframes` 帧选择器、`@page` 不追加；`@import` 原样保留；
-- 选择器已含同一属性时跳过（幂等）；
-- scss/less 的 `@import` 由预处理器内联展开后再追加，同样命中 scope。
+选择器改写规则内置自 Vue 3.5.43 的 scoped PostCSS 插件，行为与 Vue SFC
+`<style scoped>` 一致：
+
+- 普通选择器在最后一个复合选择器处注入属性，逗号列表逐段处理；
+- 伪类 / 伪元素 / 嵌套 `:is()`、`:where()`、`:not()`、`:has()` / 通配符 `*` /
+  原生 CSS nesting 均按 Vue 的方式改写；
+- `:deep()` / `::v-deep()` 可用，`>>>`、`/deep/` 兼容但会输出弃用告警；
+- `:global()` / `::v-global()` 按 Vue 语义会把整条选择器替换为括号内内容；
+- `:slotted()` / `::v-slotted()` 在 CSS 侧输出 `[data-v-x-s]`；但 JSX 侧还没有
+  注入 `data-v-x-s`，目前只算 CSS 侧兼容；
+- `@keyframes` 名追加 `-{shortId}`（不含 `data-v-`），`animation` /
+  `animation-name` 引用同步改写；帧选择器、`@page` 不追加属性；
+- 与 Vue 一样，本插件不保证重复执行幂等；
+- `@media`、`@supports`、`@layer`、`@container` 内正常生效；scss/less 的
+  `@import` 由预处理器内联展开后再按上述规则处理。
 
 ## 注意
 

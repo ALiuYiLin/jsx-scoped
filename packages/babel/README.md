@@ -2,17 +2,17 @@
 
 面向 JSX / TSX（React 等框架）的 **Vue-like scoped 样式**工具链中的 **Babel 插件**。
 
-它只负责「注入 scope 属性」这一环：以组件文件**绝对路径**为种子生成 hash，
+它只负责「注入 scope 属性」这一环：以组件文件相对项目根目录的路径为种子生成 hash，
 给 JSX 元素注入 `data-v-{hash}` 属性，为后续 CSS 选择器追加
 `[data-v-{hash}]`（由 postcss / vite 插件完成）提供匹配基础。
 
-> 原理复刻 Vue SFC scoped：Vue 的 hash 取自 SFC 文件路径，这里同样取自
-> `.tsx/.jsx` 组件文件路径，而不是样式文件路径。
+> 原理复刻 Vue SFC scoped：采用 Vue 官方 `@vitejs/plugin-vue` 的
+> `componentIdGenerator: 'filepath'` 模式 —— 项目根目录相对路径的 SHA-256 前 8 位。
 
 ## 特性
 
 - 纯 Babel 插件，无运行时依赖（`@babel/core` 为 peer，可选）
-- 种子：组件文件绝对路径 → `md5` → 截取前 8 位 → `data-v-3f2a9c1d`
+- 种子：`normalize(path.relative(root, 组件路径))` → `sha256` → 截取前 8 位 → `data-v-xxxxxxxx`
 - **DOM 元素和自定义组件标签默认都注入** `data-v-{hash}=""`
   - 跳过 `<style>`（含 `<style scoped>`，留给上层流水线处理）
   - 跳过 `<Fragment>` 与文本节点（本来也不是元素）
@@ -50,10 +50,11 @@ import { transformSync } from '@babel/core'
 import jsxScoped from '@10coding/plugin-jsx-scoped'
 
 const filename = 'E:/proj/src/demo.tsx' // 组件文件绝对路径
+const root = 'E:/proj' // 项目根目录
 const result = transformSync(code, {
   filename,
   parserOpts: { plugins: ['typescript', 'jsx'] },
-  plugins: [[jsxScoped, { componentFilePath: filename }]],
+  plugins: [[jsxScoped, { componentFilePath: filename, root }]],
 })
 ```
 
@@ -75,16 +76,16 @@ export function Demo() {
 }
 ```
 
-输出（scope 属性名由 `md5('E:/proj/src/demo.tsx')` 前 8 位决定）：
+输出（root = `E:/proj` 时，scope 属性名由 `sha256('src/demo.tsx')` 前 8 位决定）：
 
 ```tsx
 import Child from './Child'
 
 export function Demo() {
   return (
-    <section className="demo" data-v-aa80bcf8="">
-      <h2 className="title" data-v-aa80bcf8="">Hello</h2>
-      <Child data-v-aa80bcf8="" />
+    <section className="demo" data-v-b1463edc="">
+      <h2 className="title" data-v-b1463edc="">Hello</h2>
+      <Child data-v-b1463edc="" />
       <style scoped>{'h2 { color: red; }'}</style>
     </section>
   )
@@ -115,7 +116,7 @@ export default function Child(scope: ChildProps) {
 ```
 
 ```scss
-/* demo.scoped.scss —— 选择器追加 [data-v-aa80bcf8]，可命中上面的 child-root */
+/* demo.scoped.scss —— 选择器追加 [data-v-b1463edc]，可命中上面的 child-root */
 .child-root { border-left: 4px solid #4f46e5; }
 ```
 
@@ -172,14 +173,17 @@ export default function Demo() {
 
 ```ts
 interface JsxScopedBabelOptions {
-  /** 组件文件绝对路径（.tsx/.jsx），默认用它计算 data-v-{hash} */
+  /** 组件文件路径（.tsx/.jsx），默认用它计算 data-v-{hash} */
   componentFilePath?: string
   /** 完整 scope 属性名，如 'data-v-3f2a9c1d'（优先级最高） */
   scopeAttr?: string
   /** 仅 hash 部分，如 '3f2a9c1d'，自动补 data-v- 前缀 */
   scopeHash?: string
-  /** hash 位数，默认 8 */
-  hashLength?: number
+  /**
+   * 项目根目录，用于计算 filepath 模式 hash；缺省 process.cwd()。
+   * Vite 插件会传入 Vite 的 config.root。
+   */
+  root?: string
   /**
    * 自定义组件标签上注入的属性对。
    * 默认 (hash) => [`data-v-${hash}`, '']；DOM 元素始终注入 data-v-{hash}。
@@ -194,9 +198,9 @@ interface JsxScopedBabelOptions {
 
 ```ts
 import {
-  generateScopeHash, // (filePath, len=8) => 'aa80bcf8'
-  createScopeAttr, // (hash) => 'data-v-aa80bcf8'
-  computeScopeAttr, // (filePath, len=8) => 'data-v-aa80bcf8'
+  generateScopeHash, // (filePath, root?) => 'b1463edc'
+  createScopeAttr, // (hash) => 'data-v-b1463edc'
+  computeScopeAttr, // (filePath, root?) => 'data-v-b1463edc'
   normalizeComponentPath, // Windows 反斜杠归一化为 '/'
 } from '@10coding/plugin-jsx-scoped'
 ```
@@ -213,4 +217,6 @@ pnpm --filter @10coding/plugin-jsx-scoped test    # 冒烟验证（@babel/core �
 - 本插件只负责 JSX AST 侧注入；「样式文件选择器追加 `[data-v-{hash}]`」由
   仓库内的 `@10coding/postcss-jsx-scoped` 完成，Vite 编排由
   `@10coding/vite-plugin-jsx-scoped` 完成（见仓库根目录）。
+- filepath hash 算法对齐 Vue 官方 `@vitejs/plugin-vue`，见
+  [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
 - License: MIT

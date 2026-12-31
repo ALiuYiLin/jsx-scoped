@@ -1,51 +1,42 @@
 # @10coding/postcss-jsx-scoped
 
-PostCSS 插件：为 CSS 选择器追加 scope 属性选择器，实现 Vue-like scoped 样式的
-「选择器收尾」环节。
+PostCSS 插件：为 CSS 选择器追加 scope 属性，实现 Vue-like scoped 样式。
 
-```
-.demo .title        →  .demo .title[data-v-3f2a9c1d]
-h1, h2              →  h1[data-v-3f2a9c1d], h2[data-v-3f2a9c1d]
-.btn::before        →  .btn[data-v-3f2a9c1d]::before   （伪元素保持在属性之后）
-@media (...) { .a } →  @media (...) { .a[data-v-3f2a9c1d] }
-@keyframes { from{} }→  from{} 帧选择器不追加
-```
-
-> 组件 JSX 侧注入 `data-v-{hash}` 由 `@10coding/plugin-jsx-scoped`（babel）完成，
-> 编排与预处理器编译由 `@10coding/vite-plugin-jsx-scoped`（vite）完成；
-> 本包只负责把「已编译成普通 CSS 的选择器」追加 scope 属性。
+> 选择器改写规则内置自 Vue 3.5.43 `@vue/compiler-sfc` 的 scoped PostCSS 插件
+> （MIT，见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)），因此行为与
+> Vue SFC `<style scoped>` 保持一致。
 
 ## 安装
 
 ```bash
-pnpm add -D @10coding/postcss-jsx-scoped
+pnpm add -D postcss @10coding/postcss-jsx-scoped
 ```
 
 ## 用法
 
-### 方式一：编程式（vite 插件内部即用这个入口）
+### 编程式
 
 ```ts
 import { transformScopedCss } from '@10coding/postcss-jsx-scoped'
 
-// 注意：输入必须是普通 CSS（scss/less 需先预处理，见下方「内联样式隔离」示例）
+// 输入必须已经是普通 CSS（scss / less 需先由预处理器编译）
 const css = await transformScopedCss(plainCss, 'data-v-3f2a9c1d', {
   from: '/abs/path/to/file.css',
 })
 ```
 
-### 方式二：作为 PostCSS 插件
+### 作为 PostCSS 插件
 
 ```js
+import postcss from 'postcss'
 import postcssJsxScoped from '@10coding/postcss-jsx-scoped'
 
-postcss([postcssJsxScoped({ scopeAttr: 'data-v-3f2a9c1d' })]).process(css)
+const result = await postcss([
+  postcssJsxScoped({ scopeAttr: 'data-v-3f2a9c1d' }),
+]).process(css, { from: '/abs/path/to/file.css' })
 ```
 
-### 方式三：多文件共用实例（resolveScope 模式）
-
-常用于把插件挂到 Vite 的 `css.postcss` 或全局 PostCSS 配置里，
-按 css 文件路径解析各自的 scope：
+### 多文件共用实例
 
 ```js
 postcssJsxScoped({
@@ -54,121 +45,69 @@ postcssJsxScoped({
 })
 ```
 
-## 内联 `<style scoped>` 样式隔离（用法与示例）
+## 配置
 
-内联样式的隔离遵循与外部 `*.scoped.*` 完全相同的原则：
-**预处理器必须先编译成普通 CSS，再由本插件追加 `[data-v-{hash}]`，
-禁止直接改 scss/less 源码**。
-
-```tsx
-// 组件里（由 vite 插件提取）
-export default function Demo() {
-  return (
-    <section className="demo">
-      {/* lang 缺省 = css */}
-      <style scoped>{`.demo__tip { color: teal; }`}</style>
-
-      {/* 想要 scss 嵌套 / 变量，必须写 lang="scss" */}
-      <style scoped lang="scss">{`
-        .panel {
-          .panel__title { color: #4f46e5; font-weight: 700; }
-        }
-      `}</style>
-    </section>
-  )
+```ts
+interface JsxScopedPostcssOptions {
+  /** 完整 scope 属性名，如 'data-v-3f2a9c1d' */
+  scopeAttr?: string
+  /** 仅 hash 部分，自动补 data-v- 前缀 */
+  scopeHash?: string
+  /** 按 CSS 文件路径解析 scope；拿不到 scopeAttr / scopeHash 时使用 */
+  resolveScope?: (from?: string) => string | undefined
 }
 ```
 
-等价的手动流水线（不依赖 vite 插件，演示本包职责）：
-
-```ts
-import { transformScopedCss } from '@10coding/postcss-jsx-scoped'
-import { compileStringAsync } from 'sass'
-
-// 1) 提取到的内联 scss 文本（生产环境由 babel/vite 插件自动完成）
-const rawScss = `.panel { .panel__title { color: #4f46e5; } }`
-// 2) 先编译成普通 CSS（原则：不直接改 scss 源码）
-const { css } = await compileStringAsync(rawScss, { style: 'expanded' })
-// 3) 再追加 [data-v-{hash}]
-const scopedCss = await transformScopedCss(css, 'data-v-3f2a9c1d')
-```
-
-结果：
-
-```css
-.panel[data-v-3f2a9c1d] { }
-.panel .panel__title[data-v-3f2a9c1d] { color: #4f46e5; }
-```
-
-### 内联样式隔离的完整链路（Vite 项目）
-
-1. vite 插件在组件 transform 阶段扫描 `<style scoped>`（属性名存在即开启；
-   `lang` 缺省按 css，`lang="scss" | "sass" | "less"` 指定预处理器），
-   并把标签从 JSX 中移除，改写成虚拟 css 模块导入；
-2. 虚拟 css 模块 load 时：读取该内联块文本 → sass/less/css 编译为普通 CSS；
-3. 调用本包 `transformScopedCss(css, scopeAttr)` 追加 `[data-v-{hash}]`；
-4. 以普通 `.css` 模块交还 Vite css 管线（dev 注入 + HMR、build 抽取 css 产物）。
-
-> 同一组件可混用外部 `*.scoped.*` 与多个内联 `<style scoped>`，全部复用同一个
-> 由组件文件路径生成的 hash。重复调用本插件是安全的（幂等：已含同属性则跳过）。
-
-## 选择器宏（Vue 风格）
-
-在 scoped 样式里可以用两个函数式宏精确控制“哪一段不加 scope 属性”：
-
-```css
-/* :deep(...) —— 进入子组件作用域：本文件属性挂在左侧最后一个复合选择器上，
-   宏及其右侧不再追加（父组件样式借此命中子组件内部 DOM） */
-.parent :deep(.child) { color: red; }
-/* → .parent[data-v-x] .child */
-
-/* :global(...) —— 括号内跳出作用域，其余照常 */
-.card :global(.ant-btn) { color: red; }
-/* → .card[data-v-x] .ant-btn */
-```
-
-- `:deep(.b)` 无前缀写法 = `[data-v-x] .b`（收窄到本组件根）；
-- `:deep(.a, .b)` 多段参数会展开为多条选择器；
-- `:global(.b)` 无前缀且无后续选择器 = `.b`（纯全局规则）；
-- 只支持**函数式**写法；`>>>`、`/deep/`、`::v-deep`、无括号 `:deep .b` 等旧写法/别名
-  不再特殊处理（会按普通伪类/伪元素走常规追加逻辑）；
-- 含宏的规则处理后会插入一条 `/* jsx-scoped:{attr}:macro */` 注释用于幂等，压缩时会被移除。
-
-> 与组件 scoped 的关系：`:deep(...)` 解决“父组件样式命中子组件内部任意后代”；
-> 默认的 `data-v-*` 注入（或 `scopedAttr` 自定义属性对）解决“子组件把父级作用域
-> 属性展开到自己的元素上”。两者互补。
-
-## scoped 动画名（@keyframes）
-
-scoped 作用域内的 `@keyframes` 名会追加 `-{scopeAttr}` 后缀（与 Vue scoped 一致），
-避免不同组件的同名动画互相覆盖，同时自动改写 `animation` / `animation-name` 引用：
-
-```css
-@keyframes spin { from { opacity: 0 } to { opacity: 1 } }
-.card { animation: spin 2.4s infinite; }
-/* → @keyframes spin-data-v-x { … }  /  .card[data-v-x] { animation: spin-data-v-x 2.4s infinite } */
-```
-
-不需要该行为时传 `scopeKeyframes: false` 关闭。注意：若动画名被 JS 内联样式引用，
-改名后需同步（与 Vue scoped 的限制一致）。
+`scopeAttr` 可传 `data-v-xxx` 或 `xxx`，最终输出统一为 `data-v-xxx`。
+没有解析到 scope 时，本次处理原样返回、不做任何修改。
 
 ## 规则
 
-- 只处理**普通规则**的选择器；选择器列表（逗号）逐段追加；
-- `@media / @supports / @layer / @container` 内部规则正常追加；
-- `@keyframes` 帧选择器（`from` / `to` / 百分比）、`@page` 不追加；`@keyframes` 名本身
-  会按上一节改写（可关闭）；
-- 选择器宏 `:deep(...)` / `:global(...)` 按上一节语义处理（仅函数式写法）；
-- 已含同 scope 属性时跳过（幂等，可重复执行）；
-- 伪元素（`::before` 等，含单冒号旧写法）保持在 `[data-v-*]` 之后；
-- 输入必须是普通 CSS：scss/less 请先预处理（见上方示例），
-  嵌套/变量等语法由预处理器负责展开，本插件不参与。
+与 Vue 3.5.43 scoped CSS 一致：
+
+| 写法 | 结果 |
+| --- | --- |
+| `.a .b` | `.a .b[data-v-x]` |
+| `.a:is(.b, .c)` | `.a[data-v-x]:is(.b, .c)` |
+| `:is(.a, .b)` | `:is(.a[data-v-x], .b[data-v-x])` |
+| `.a:hover` | `.a[data-v-x]:hover` |
+| `.a::before` | `.a[data-v-x]::before` |
+| `*` | `[data-v-x]` |
+| `.a *` | `.a[data-v-x] *` |
+| `.a ::before` | `.a[data-v-x] ::before` |
+| `.a :deep(.b)` | `.a[data-v-x] .b` |
+| `:deep(.b)` | `[data-v-x] .b` |
+| `.a >>> .b` | 已废弃写法也能识别，行为对齐 Vue |
+| `:slotted(.a)` | `.a[data-v-x-s]` |
+| `.a :global(.b) .c` | `.b`（按 Vue 语义，整条选择器替换为括号内内容） |
+
+其它行为：
+
+- `:deep()` / `::v-deep()`、`:global()` / `::v-global()`、`:slotted()` / `::v-slotted()` 均支持；
+- `>>>`、`/deep/` 老组合器可用，但会输出弃用告警；
+- `:is()` / `:where()` / `:not()` / `:has()` 会递归处理，并支持其中嵌套的 `:deep()`；
+- 通配符 `*` 会按 Vue 的规则删除冗余部分，并把属性挂到前面真正的复合选择器上；
+- 原生 CSS nesting 使用 Vue 的嵌套规则处理；
+- `@keyframes` 名追加 `-{shortId}`（如 `spin-3f2a9c1d`），并同步改写 `animation` / `animation-name`；帧选择器不追加属性；
+- `@media`、`@supports`、`@layer`、`@container` 内规则正常处理；
+- 与 Vue 一样，本插件应只处理一次，**不保证重复执行幂等**；
+- 输入必须是普通 CSS；scss / less 请先由预处理器编译，插件不负责嵌套语法 / 变量展开。
+
+## 和 JSX scoped 的关系
+
+- hash 由本仓库的 Babel / Vite 包按 Vue 官方 `filepath` 模式生成：
+  `sha256(相对项目根目录的路径).slice(0, 8)`，再拼成 `data-v-{hash}`；
+- 本包只负责把传入的 id 应用到 CSS 选择器；
+- `:slotted()` 目前只有 CSS 侧规则对齐 Vue；JSX 侧尚未注入 `data-v-xxx-s` 属性，
+  因此不能算完整的 Vue 插槽语义；
+- 本包不处理 `v-bind()`、CSS Modules 等 Vue SFC 专属能力。
 
 ## 开发
 
 ```bash
-pnpm --filter @10coding/postcss-jsx-scoped build   # tsup esm/cjs/dts
-pnpm --filter @10coding/postcss-jsx-scoped test    # 冒烟验证
+pnpm --filter @10coding/postcss-jsx-scoped build
+pnpm --filter @10coding/postcss-jsx-scoped test
 ```
 
-License: MIT
+License: MIT（内置的 Vue 代码同样使用 MIT，见
+[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)）。

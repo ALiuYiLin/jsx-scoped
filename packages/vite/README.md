@@ -168,8 +168,6 @@ marker 为编译期指令、不泄漏为 prop；属性名可用 `directAttr` 配
 
 ```ts
 interface JsxScopedViteOptions {
-  /** scope hash 位数（md5(组件绝对路径) 截取长度），默认 8 */
-  hashLength?: number
   /**
    * 自定义组件标签上注入的属性对。
    * 默认 (hash) => [`data-v-${hash}`, '']；DOM 元素始终注入 data-v-{hash}。
@@ -188,7 +186,11 @@ interface JsxScopedViteOptions {
 
 ## 行为与边界
 
-- 同一组件所有 scoped 资源共享同一 `data-v-{hash}`（种子 = 组件文件绝对路径）；
+- 同一组件所有 scoped 资源共享同一 `data-v-{hash}`；hash 使用 Vue 官方
+  `componentIdGenerator: 'filepath'` 模式：
+  `sha256(normalize(path.relative(viteConfig.root, componentFilePath))).slice(0, 8)`；
+- CSS 选择器改写内置自 Vue 3.5.43 的 scoped PostCSS 插件，规则与 Vue 一致
+  （`:deep()`、`:slotted()`、`:global()`、容器伪类、通配符、`@keyframes` 等）；
 - **一个组件只允许导入一个外部 `*.scoped.*` 文件**；多出的外部导入会在 transform
   阶段直接报错；
 - **内联 `<style scoped>` 不参与这个限制**：可以写多个，由用户自行组织顺序；
@@ -204,7 +206,8 @@ interface JsxScopedViteOptions {
 
 插件的编排逻辑被抽成可实例化的 `JsxScopedPipeline`（Vite 插件内部即用它），
 可脱离 Vite hook 直接复用——典型场景：把「md 页面生成的 TSX 文本」按组件处理，
-`componentFilePath` 直接传 md 绝对路径即可（不要求是真实 JSX 文件，也不会读磁盘）：
+`componentFilePath` 直接传 md 路径即可（配合 `bindViteConfig` 解析 root；不要求是
+真实 JSX 文件，也不会读磁盘）：
 
 ```ts
 import { createJsxScopedPipeline } from '@10coding/vite-plugin-jsx-scoped'
@@ -223,6 +226,8 @@ const css = await pipeline.load(result.virtualIds[0]) // 已追加 [data-v-{hash
 
 - `transform(code, componentFilePath, parserFilename?)`：md 路径缺省会按 TSX 语法
   解析；`parserFilename` 可在组件路径与实际语法来源不一致时显式指定；
+- filepath hash 使用 `root`：Vite 插件取 `config.root`；未调用 `bindViteConfig`
+  的编程式实例默认 `process.cwd()`；
 - 返回 `warnings: string[]`（无法解析的导入、解析失败等提示），绑定 Vite config 时
   同时写入 `config.logger`，编程式调用方可只消费返回值；
 - 解析失败时 `enabled=false` 且带 `parseError` 字段；
@@ -271,7 +276,7 @@ const css = await pipeline.load(result.virtualIds[0]) // 已追加 [data-v-{hash
 
 组件 transform 阶段把 scoped 导入改写到「虚拟 css 模块」，并给 JSX 元素注入
 scope 属性；模块 load 阶段：读原始样式 → sass/less/css 编译为普通 CSS →
-`@10coding/postcss-jsx-scoped` 追加 `[data-v-{hash}]` → 以普通 `.css` 模块交还
+`@10coding/postcss-jsx-scoped`（内置 Vue 3.5.43 scoped PostCSS 插件）改写选择器 → 以普通 `.css` 模块交还
 Vite css 管线（dev 注入 + HMR、build 抽取产物均由 Vite 完成）。
 
 ## 开发
