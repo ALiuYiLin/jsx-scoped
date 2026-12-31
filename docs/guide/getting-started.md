@@ -19,9 +19,10 @@ jsx-scoped 给 **JSX/TSX（React 等）** 提供 Vue-like 的组件级样式隔�
 
 特性速览：
 
-- 自动注入：DOM 元素 → `data-v-{hash}=""`；自定义组件 → `scopedId`（child-root 继承）
-- `direct-scoped`：变量当原生标签的大写组件按 DOM 处理
-- 外部 `*.scoped.{css,scss,sass,less}` 与内联 `<style scoped>` 双写，同组件共享一把 hash
+- 默认注入：DOM 元素与自定义组件都得到 `data-v-{hash}=""`；组件上可用 `scopedAttr` 回调替换属性对
+- `direct-scoped`：配置了 `scopedAttr` 后，可在单个标签上强制按默认 DOM 方式注入
+- 外部 `*.scoped.{css,scss,sass,less}` 与内联 `<style scoped>` 可共存，同组件共享一把 hash
+- 每个组件只允许导入一个外部 scoped 文件，多出的直接报错；内联数量不限
 - 同一 `*.scoped.*` 被两个组件导入 → 构建报错（私有资源）
 - scss/sass/less 先编译成普通 CSS 再追加属性，绝不改写源文件
 - 虚拟 css 模块交给 Vite 原生管线：dev 注入 + HMR + build 产物

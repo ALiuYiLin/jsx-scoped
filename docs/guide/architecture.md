@@ -14,8 +14,8 @@ JSX 侧(transform)                         CSS 侧(虚拟模块 load)
         │                                       │ 读源码 / 取登记内容
         │  Babel 注入：                        ▼
         │   DOM 元素 → data-v-{hash}=""   sass / less 先编译成普通 CSS
-        │   组件标签 → scopedId=…         postcss-jsx-scoped 追加
-        │   (或 direct-scoped → data-v)   [data-v-{hash}]
+        │   组件标签 → data-v-{hash}=""   postcss-jsx-scoped 追加
+        │   (可用 scopedAttr 换成别的)   [data-v-{hash}]
         ▼                                       ▼
     带上属性的 JSX ==================== 带 [data-v-{hash}] 的选择器
                           ↑ 同一把 hash，两处互不耦合
@@ -23,8 +23,9 @@ JSX 侧(transform)                         CSS 侧(虚拟模块 load)
 
 - **种子 = 组件文件绝对路径**（不是样式文件路径）：同一组件的全部 scoped 资源共用
   一把；不同文件路径 → 不同 hash → 互不泄漏。md 页面场景则是页面 md 文件路径。
-- **JSX 侧**（`@10coding/plugin-jsx-scoped`）：命中 `.scoped.(css|scss|sass|less)`
-  导入或 `<style scoped>` 即开启，由 Babel 完成「注入属性 + 提取样式」。
+- **JSX 侧**（`@10coding/plugin-jsx-scoped` + Vite 包的 extractor）：命中
+  `.scoped.(css|scss|sass|less)` 导入或 `<style scoped>` 即开启，Babel 负责注入属性，
+  extractor 负责改写导入、提取内联样式。
 - **CSS 侧**（`@10coding/postcss-jsx-scoped`）：样式被改写为**虚拟 `.css` 模块**
   的 import，由 vite 插件 `load` 时处理（见下）。
 
@@ -44,13 +45,14 @@ CSS 处理而不二次预处理。
 
 ## 为什么框架无关
 
-属性注入是 **JSX AST 层面**的：DOM 元素加属性、大写组件加 `scopedId`、样式导入
-改写为虚拟模块，全程不绑定某个框架运行时。因此 React / Solid / Vue JSX / 任意 JSX
+属性注入是 **JSX AST 层面**的：DOM 元素与自定义组件默认都加 `data-v-{hash}`，
+可用 `scopedAttr` 回调替换组件上的属性对；样式导入改写为虚拟模块，全程不绑定某个
+框架运行时。因此 React / Solid / Vue JSX / 任意 JSX
 方言、以及 md 生成的 TSX（`componentFilePath` 传 md 路径）都通用——仓库
 `playground/solid` 与 `playground/vue` 即用于验证该性质。
 
 > Vue JSX 侧还有一个由框架语义带来的额外收益：Vue 会把组件未声明的 attrs 透传到
-> 子组件单根元素，所以 `<Child direct-scoped />` 注入的 `data-v-{hash}` 能自动落到
+> 子组件单根元素，所以 `<Child />` 默认注入的 `data-v-{hash}` 能自动落到
 > 子组件根元素上，实现零改造的 child-root 继承（限制与实测见
 > `playground/vue/README.md`）。
 
@@ -60,6 +62,10 @@ CSS 处理而不二次预处理。
 同一文件，B 的 DOM 永远命中不了这些规则，还容易互相“借到”样式。transform 阶段
 按 `cssRealPath → 归属组件` 登记并校验，发现第二个主人直接抛**构建错误**；
 同一组件反复 transform（HMR）不误报。
+
+**一个组件也只能导入一个外部 scoped 文件。** 多出的外部导入会在 transform 阶段
+直接抛错，避免同一组件挂多份外部样式时出现难以推理的覆盖顺序；内联
+`<style scoped>` 不计入这个限制。
 
 ## HMR 与会话状态（registry）
 

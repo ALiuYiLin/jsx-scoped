@@ -1,6 +1,6 @@
 # @10coding/vite-plugin-jsx-scoped
 
-Vite 主入口插件：为 React/Preact 等 JSX 框架提供 **Vue-like scoped 样式隔离**。
+Vite 主入口插件：为 React / Solid / Vue JSX 等 JSX 框架提供 **Vue-like scoped 样式隔离**。
 
 ## 安装
 
@@ -26,13 +26,13 @@ pnpm add -D sass less
 ## 用法
 
 ```ts
-// vite.config.ts —— jsxScoped 必须在 react()/preact() 之前！
+// vite.config.ts —— jsxScoped 必须在 react()/preact()/solid()/vueJsx() 之前！
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import jsxScoped from '@10coding/vite-plugin-jsx-scoped'
 
 export default defineConfig({
-  plugins: [jsxScoped({ warnMultiScopedImport: true }), react()],
+  plugins: [jsxScoped(), react()],
 })
 ```
 
@@ -76,49 +76,128 @@ export default function Demo() {
 }
 ```
 
+## 默认注入
+
+JSX 里的 DOM 元素和自定义组件标签都会默认注入 `data-v-{hash}`：
+
+```tsx
+<section className="demo">
+  <Child className="abc" />
+</section>
+```
+
+```tsx
+<section className="demo" data-v-xxxxxxxx="">
+  <Child className="abc" data-v-xxxxxxxx="" />
+</section>
+```
+
+默认值等价于：
+
+```ts
+scopedAttr: (hash) => [`data-v-${hash}`, '']
+```
+
+自定义组件标签上的 `data-v-*` 是普通 prop / attr：
+
+- React / Solid：子组件如果把它展开到根元素，父组件 scoped 样式才能命中；
+- Vue JSX：未声明的 attrs 会自动透传到单根元素，通常零改造即可继承。
+
+## 自定义组件属性：`scopedAttr`
+
+需要把组件标签上的属性换成 `scopedId` 或其他名字时，只配置一个回调：
+
+```ts
+jsxScoped({
+  scopedAttr: (hash) => ['scopedId', hash],
+})
+```
+
+```tsx
+<Child className="abc" />
+// 编译后：<Child className="abc" scopedId="<hash>" />
+```
+
+- 回调收到**原始 hash**（如 `3f2a9c1d`，不含 `data-v-` 前缀）；
+- 只作用于自定义组件标签；DOM 元素始终注入 `data-v-{hash}=""`；
+- 返回 `[属性名, 属性值]`；同名属性会被覆盖；
+- 如果想传完整 scope 名，可写成 `(hash) => ['scopedId', 'data-v-' + hash]`。
+
+## 组件 scoped（child-root 继承）
+
+默认给自定义组件注入 `data-v-{父hash}`。子组件需要父级 scope 时，把这个属性
+展开到根元素：
+
+```tsx
+// Child.tsx
+interface ChildProps {
+  [key: `data-v-${string}`]: string | undefined
+}
+
+export default function Child(scope: ChildProps) {
+  return <div className="child-root" {...scope}>…</div>
+}
+```
+
+```scss
+/* 父组件 demo.scoped.scss —— .child-root 选择器追加父级 [data-v-…] */
+.child-root { border-left: 4px solid #4f46e5; }
+```
+
+这样父组件的 scoped 样式可以命中子组件根元素（同 Vue scoped 的 child-root
+语义；子组件内部其它 DOM 仍由子组件自身 scope 决定）。
+
+## 变量当标签：`<Comp direct-scoped />`
+
+默认自定义组件已经直接注入 `data-v-{hash}`，所以运行时实际渲染成原生 DOM 标签的
+大写变量通常不需要 marker。
+
+只有配置了 `scopedAttr` 时，marker 才用于让当前标签跳过 `scopedAttr`、强制按默认
+DOM 方式注入 `data-v-{hash}=""`：
+
+```tsx
+// 配置了 scopedAttr: (hash) => ['scopedId', hash] 时
+<Comp direct-scoped className="vp-button">按钮</Comp>
+// → 产物：<Comp data-v-xxxxxxxx="" className="vp-button">…（marker 已移除）
+```
+
+marker 为编译期指令、不泄漏为 prop；属性名可用 `directAttr` 配置
+（默认 `'direct-scoped'`）。
+
 ## 配置
 
 ```ts
 interface JsxScopedViteOptions {
-  /** 同一组件导入多个 scoped 资源时的覆盖风险警告，默认 true */
-  warnMultiScopedImport?: boolean
-  /** scope hash 位数（md5(组件绝对路径) 截取），默认 8 */
-  scopeHashLength?: number
+  /** scope hash 位数（md5(组件绝对路径) 截取长度），默认 8 */
+  hashLength?: number
   /**
-   * 组件 scoped：默认 true。
-   * 给自定义组件标签注入 <Child scopedId="data-v-{hash}">；
-   * 设为 false 则自定义组件标签不被注入任何属性。
+   * 自定义组件标签上注入的属性对。
+   * 默认 (hash) => [`data-v-${hash}`, '']；DOM 元素始终注入 data-v-{hash}。
    */
-  componentScoped?: boolean
-  /** 注入到自定义组件标签上的属性名，默认 'scopedId' */
-  scopedIdAttributeName?: string
+  scopedAttr?: (hash: string) => readonly [name: string, value: string]
   /** 「变量当标签」marker 属性名，默认 'direct-scoped' */
-  directScopedAttributeName?: string
+  directAttr?: string
+  /** 会话级共享状态 registry */
+  registry?: JsxScopedRegistry
+  /** true 时本实例独占全新 registry */
+  isolated?: boolean
 }
 ```
 
-## 组件 scoped（child-root 继承）
-
-默认开启。自定义组件标签会收到 `scopedId="data-v-<parentHash>"`，子组件
-**按需**自行绑定到根元素，父组件 scoped 样式即可命中子组件根元素
-（等价 Vue scoped 的 child-root 继承父级 scope id）：
-
-```tsx
-// Child.tsx —— 需要继承父级 scope 时手动绑定
-export default function Child({ scopedId }: { scopedId?: string }) {
-  return <div className="child-root" {...(scopedId ? { [scopedId]: '' } : {})}>…</div>
-}
-```
-
-不需要继承的组件忽略该 prop 即可，零成本。
+优先级：显式 `registry` > `isolated: true`（新建）> 进程级默认单例。
 
 ## 行为与边界
 
 - 同一组件所有 scoped 资源共享同一 `data-v-{hash}`（种子 = 组件文件绝对路径）；
+- **一个组件只允许导入一个外部 `*.scoped.*` 文件**；多出的外部导入会在 transform
+  阶段直接报错；
+- **内联 `<style scoped>` 不参与这个限制**：可以写多个，由用户自行组织顺序；
 - **同一份 `*.scoped.*` 文件被多个组件导入 → 构建直接报错**（组件私有资源）；
+- 未命中标记的组件完全跳过，源码不被改写；
+- 外部导入仅支持静态 import、相对 / 绝对路径或 Vite `resolve.alias`；解析失败时
+  给出警告并跳过该文件的 scoped 化；
 - scss/less 里的 `@import` 由编译器内联，内联内容**不会**再被追加 scope
   （与 Vue scoped 一致）；`css.preprocessorOptions.*.additionalData` 照常生效；
-- 未命中标记的组件完全跳过，源码不被改写；
 - 内联 `<style scoped>` 必须是静态文本；组件热更新时联动刷新对应样式模块。
 
 ## 可编程复用（JsxScopedPipeline）
@@ -144,8 +223,8 @@ const css = await pipeline.load(result.virtualIds[0]) // 已追加 [data-v-{hash
 
 - `transform(code, componentFilePath, parserFilename?)`：md 路径缺省会按 TSX 语法
   解析；`parserFilename` 可在组件路径与实际语法来源不一致时显式指定；
-- 返回 `warnings: string[]`（多资源覆盖、无法解析的导入、解析失败等提示），
-  绑定 Vite config 时同时写入 `config.logger`，编程式调用方可只消费返回值；
+- 返回 `warnings: string[]`（无法解析的导入、解析失败等提示），绑定 Vite config 时
+  同时写入 `config.logger`，编程式调用方可只消费返回值；
 - 解析失败时 `enabled=false` 且带 `parseError` 字段；
 - `virtualIds` 不含 `\0` 前缀，可用导出的 `parseVirtualId(id)` 反解成
   `{ kind: 'file'|'inline', cssRealPath/componentFilePath, index }`；
@@ -154,9 +233,8 @@ const css = await pipeline.load(result.virtualIds[0]) // 已追加 [data-v-{hash
   registry 的实例传入唯一且稳定的 `componentFilePath`；
 - **跨实例共享（进程级默认单例）**：未显式传 `registry` 且未开 `isolated` 的实例
   默认共享 `getDefaultJsxScopedRegistry()` 返回的进程级单例，因此「编译管线 A
-  的 `transform` 登记的内联样式」可被「另一插件实例 B 的 `load`」直接读取——这是
-  md→TSX 等生成代码场景下、核心编译管线与站点 Vite 插件分处不同插件上下文时的
-  协作基础：
+  的 `transform` 登记的内联样式」可被「另一插件实例 B 的 `load`」直接读取：
+
   ```ts
   import {
     createJsxScopedPipeline,
@@ -171,6 +249,7 @@ const css = await pipeline.load(result.virtualIds[0]) // 已追加 [data-v-{hash
   const site = createJsxScopedPipeline() // 共享同一默认单例
   const css = await site.load(virtualIds[0])
   ```
+
 - **需要隔离时**：传 `registry: createJsxScopedRegistry()`（自建一份全新状态，
   可与其它实例显式共享同一份），或开 `isolated: true`（本实例独占全新状态，
   适合并行测试/多份互不干扰的编译）。优先级：`registry` > `isolated` > 默认单例；
@@ -190,10 +269,10 @@ const css = await pipeline.load(result.virtualIds[0]) // 已追加 [data-v-{hash
 
 ## 原理速览
 
-组件 transform 阶段把 scoped 导入改写到「虚拟 css 模块」；
-模块 load 阶段：读原始样式 → sass/less/css 编译为普通 CSS →
-`@10coding/postcss-jsx-scoped` 追加 `[data-v-{hash}]` →
-以普通 `.css` 模块交还 Vite css 管线（dev 注入 + HMR、build 抽取产物均由 Vite 完成）。
+组件 transform 阶段把 scoped 导入改写到「虚拟 css 模块」，并给 JSX 元素注入
+scope 属性；模块 load 阶段：读原始样式 → sass/less/css 编译为普通 CSS →
+`@10coding/postcss-jsx-scoped` 追加 `[data-v-{hash}]` → 以普通 `.css` 模块交还
+Vite css 管线（dev 注入 + HMR、build 抽取产物均由 Vite 完成）。
 
 ## 开发
 

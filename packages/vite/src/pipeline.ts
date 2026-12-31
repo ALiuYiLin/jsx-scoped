@@ -5,7 +5,10 @@ import { transformSync, type PluginItem } from '@babel/core'
 import jsxScopedBabelPlugin, {
   analyzeScopedUsage,
   computeScopeAttr,
+  createScopeAttr,
+  generateScopeHash,
   type ScopedInlineStyle,
+  type ScopedAttr,
 } from '@10coding/plugin-jsx-scoped'
 import { transformScopedCss } from '@10coding/postcss-jsx-scoped'
 
@@ -14,6 +17,7 @@ import { buildExtractor } from './extract'
 import type { Alias, AliasOptions, ResolvedConfig } from 'vite'
 
 export type { AdditionalData }
+export type { ScopedAttr }
 
 /**
  * 会话级共享状态集合(「scoped 文件归属」「HMR 失效映射」「内联样式登记」
@@ -101,26 +105,20 @@ export function getDefaultJsxScopedRegistry(): JsxScopedRegistry {
  */
 export interface JsxScopedViteOptions {
   /**
-   * 是否开启「一个组件导入多个 scoped 样式资源」的覆盖风险警告。
-   * @default true
-   */
-  warnMultiScopedImport?: boolean
-  /**
-   * scope hash 位数(md5(组件文件绝对路径) 截取长度)。
+   * scope hash 位数（md5(组件文件绝对路径) 截取长度）。
    * @default 8
    */
-  scopeHashLength?: number
+  hashLength?: number
   /**
-   * 组件 scoped:默认自动开启(true)。
-   * 开启时给自定义组件标签注入 <Child scopedId="data-v-{hash}">。
-   * @default true
+   * 自定义组件标签上注入的属性对。
+   *
+   * 默认与 DOM 元素一致，直接注入 `data-v-{hash}=""`；需要 `scopedId` 等
+   * 自定义写法时配置 `(hash) => ['scopedId', hash]`。回调只作用于自定义组件，
+   * DOM 元素始终使用 `data-v-{hash}`。
+   *
+   * @default (hash) => [`data-v-${hash}`, '']
    */
-  componentScoped?: boolean
-  /**
-   * 注入到自定义组件标签上的属性名。
-   * @default 'scopedId'
-   */
-  scopedIdAttributeName?: string
+  scopedAttr?: ScopedAttr
   /**
    * 「变量当标签」marker 属性名（透传给 babel 插件）。
    * 大写组件标签实际渲染成原生 DOM 标签时（如变量持有 'a'/'button'），
@@ -128,7 +126,7 @@ export interface JsxScopedViteOptions {
    * 直接注入 `data-v-{hash}=""`、不再注入 scopedId。
    * @default 'direct-scoped'
    */
-  directScopedAttributeName?: string
+  directAttr?: string
   /**
    * 会话级共享状态 registry。
    *
@@ -339,14 +337,13 @@ function pushMap(map: Map<string, string[]>, key: string, value: string): void {
  *    或开启 `isolated: true`;
  *  - 调用方需保证:同一 registry 内传入的 componentFilePath 唯一且稳定
  *    (scope hash 与内联样式登记均以其为 key);
- *  - 提示类信息(多资源覆盖、无法解析的导入、解析失败)以 `warnings` 数组随
+ *  - 提示类信息(无法解析的导入、解析失败)以 `warnings` 数组随
  *    transform 结果返回;若实例已绑定 Vite config(通过 bindViteConfig),同时
  *    会写入 config.logger,外部编程式调用方可只消费返回值。
  */
 export class JsxScopedPipeline {
   readonly options: JsxScopedViteOptions
-  readonly warnMultiScopedImport: boolean
-  readonly scopeHashLength: number
+  readonly hashLength: number
   /** 会话级共享状态(默认进程级单例;见 {@link createJsxScopedRegistry}) */
   readonly registry: JsxScopedRegistry
 
@@ -354,8 +351,7 @@ export class JsxScopedPipeline {
 
   constructor(options: JsxScopedViteOptions = {}) {
     this.options = options
-    this.warnMultiScopedImport = options.warnMultiScopedImport ?? true
-    this.scopeHashLength = options.scopeHashLength ?? 8
+    this.hashLength = options.hashLength ?? 8
     // registry 优先于 isolated(显式共享 > 全新隔离 > 进程级默认单例)
     this.registry =
       options.registry ??
@@ -485,8 +481,17 @@ export class JsxScopedPipeline {
       return { enabled: false, code, map: null, warnings, virtualIds: [] }
     }
 
-    const scopeAttr = computeScopeAttr(normalizedComponent, this.scopeHashLength)
-    const totalResources = analysis.externalImports.length + analysis.inlineStyles.length
+    // 每个组件只允许一个外部 *.scoped.* 文件；内联样式不参与此限制
+    if (analysis.externalImports.length > 1) {
+      throw new Error(
+        `[@10coding/vite-plugin-jsx-scoped] 构建错误:组件 ${normalizedComponent} 导入了 ` +
+          `${analysis.externalImports.length} 个 scoped 样式文件;每个组件只允许导入一个 ` +
+          `*.scoped.{css,scss,sass,less} 文件。`,
+      )
+    }
+
+    const scopeHash = generateScopeHash(normalizedComponent, this.hashLength)
+    const scopeAttr = createScopeAttr(scopeHash)
 
     // ---- 1) 外部 *.scoped.* 导入:解析真实路径 + 多组件共享校验 ----
     const scopedImportMap = new Map<string, string>()
@@ -527,25 +532,14 @@ export class JsxScopedPipeline {
       pushMap(this.registry.virtualModulesByCss, cssRealPath, `\0${virtual}`)
     }
 
-    // ---- 2) 多资源覆盖风险警告(同一 hash,书写顺序可能互相覆盖) ----
-    if (this.warnMultiScopedImport && totalResources > 1) {
-      this.collectWarn(
-        warnings,
-        `multi|${normalizedComponent}`,
-        `[@10coding/vite-plugin-jsx-scoped] 组件 ${normalizedComponent} 导入了 ${totalResources} 个 ` +
-          `scoped 样式资源(外部 ${analysis.externalImports.length} 个 + 内联 ${analysis.inlineStyles.length} 个),` +
-          `它们复用同一 scope 属性 ${scopeAttr};注意样式书写顺序与选择器优先级可能导致规则互相覆盖。`,
-      )
-    }
-
-    // ---- 3) 登记内联样式(虚拟 css load 优先取此,不重读磁盘) ----
+    // ---- 2) 登记内联样式(虚拟 css load 优先取此,不重读磁盘) ----
     if (analysis.inlineStyles.length > 0) {
       this.registry.inlineSourcesByComponent.set(normalizedComponent, analysis.inlineStyles)
     } else {
       this.registry.inlineSourcesByComponent.delete(normalizedComponent)
     }
 
-    // ---- 4) babel:注入属性 + 改写导入 + 提取内联 style ----
+    // ---- 3) babel:注入属性 + 改写导入 + 提取内联 style ----
     try {
       const result = transformSync(code, {
         filename: normalizedComponent,
@@ -558,10 +552,10 @@ export class JsxScopedPipeline {
             jsxScopedBabelPlugin,
             {
               componentFilePath: normalizedComponent,
+              scopeHash,
               scopeAttr,
-              componentScoped: this.options.componentScoped,
-              scopedIdAttributeName: this.options.scopedIdAttributeName,
-              directScopedAttributeName: this.options.directScopedAttributeName,
+              scopedAttr: this.options.scopedAttr,
+              directAttr: this.options.directAttr,
             },
           ],
           [
@@ -597,7 +591,7 @@ export class JsxScopedPipeline {
         map: (result.map as unknown as SourceMapLike | null | undefined) ?? null,
         warnings,
         scopeAttr,
-        scopeHash: scopeAttr.slice('data-v-'.length),
+        scopeHash,
         virtualIds,
       }
     } catch (error) {
@@ -624,7 +618,7 @@ export class JsxScopedPipeline {
     const parsed = parseVirtualId(rawId)
     if (!parsed) return null
 
-    const scopeAttr = computeScopeAttr(parsed.componentFilePath, this.scopeHashLength)
+    const scopeAttr = computeScopeAttr(parsed.componentFilePath, this.hashLength)
 
     if (parsed.kind === 'file') {
       const raw = await fs.readFile(parsed.cssRealPath, 'utf8')

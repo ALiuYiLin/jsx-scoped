@@ -1,10 +1,21 @@
-import { computeScopeAttr, createScopeAttr, DEFAULT_HASH_LENGTH } from './hash'
-import type { JsxScopedBabelApi, JsxScopedBabelOptions, JsxScopedBabelPlugin } from './types'
+import {
+  createScopeAttr,
+  generateScopeHash,
+  DEFAULT_HASH_LENGTH,
+  SCOPE_ATTR_PREFIX,
+} from './hash'
+import type {
+  JsxScopedBabelApi,
+  JsxScopedBabelOptions,
+  JsxScopedBabelPlugin,
+  ScopedAttr,
+} from './types'
 
 export type {
   JsxScopedBabelOptions,
   JsxScopedBabelApi,
   JsxScopedBabelPlugin,
+  ScopedAttr,
   ScopedStyleLang,
 } from './types'
 
@@ -34,18 +45,39 @@ export type {
   ScopedUsageAnalysis,
 } from './analyze'
 
-/** 兜底选项归一化：从 options 解析出最终 scope 属性名 */
-export function resolveScopeAttr(options: JsxScopedBabelOptions): string {
+/** 兜底选项归一化：从 options 解析出当前组件的 scope 属性名与原始 hash */
+function resolveScope(options: JsxScopedBabelOptions): {
+  scopeAttr: string
+  scopeHash: string
+} {
   const hashLength = options.hashLength ?? DEFAULT_HASH_LENGTH
 
-  if (options.scopeAttr) return options.scopeAttr
-  if (options.scopeHash) return createScopeAttr(options.scopeHash)
-  if (options.componentFilePath) return computeScopeAttr(options.componentFilePath, hashLength)
+  let scopeHash: string | undefined
+  if (options.scopeHash) {
+    scopeHash = options.scopeHash
+  } else if (!options.scopeAttr && options.componentFilePath) {
+    scopeHash = generateScopeHash(options.componentFilePath, hashLength)
+  } else if (options.scopeAttr?.startsWith(SCOPE_ATTR_PREFIX)) {
+    scopeHash = options.scopeAttr.slice(SCOPE_ATTR_PREFIX.length)
+  } else if (options.componentFilePath) {
+    scopeHash = generateScopeHash(options.componentFilePath, hashLength)
+  }
 
-  throw new Error(
-    '[@10coding/plugin-jsx-scoped] 缺少必要配置：请至少提供 componentFilePath（推荐），' +
-      '或 scopeAttr / scopeHash 之一。',
-  )
+  const scopeAttr = options.scopeAttr ?? (scopeHash ? createScopeAttr(scopeHash) : undefined)
+
+  if (!scopeAttr) {
+    throw new Error(
+      '[@10coding/plugin-jsx-scoped] 缺少必要配置：请至少提供 componentFilePath（推荐），' +
+        '或 scopeAttr / scopeHash 之一。',
+    )
+  }
+
+  return { scopeAttr, scopeHash: scopeHash ?? scopeAttr }
+}
+
+/** 兜底选项归一化：只取最终 scope 属性名 */
+export function resolveScopeAttr(options: JsxScopedBabelOptions): string {
+  return resolveScope(options).scopeAttr
 }
 
 // ---------------------------------------------------------------------------
@@ -151,14 +183,12 @@ function takeJsxAttribute(
  * 规则：
  *  - 跳过 <Fragment>（JSXFragment 天然不在此 visitor）、文本节点、<style> 标签；
  *  - DOM 元素标签（div/span/…）：注入 `data-v-{hash}` 属性；
- *  - 自定义组件标签（<Child />、<UI.Button />）：默认注入
- *    `<Child scopedId="data-v-{hash}">`（组件 scoped，可用
- *    componentScoped: false 关闭）。子组件若需要，可自行读取 scopedId 并绑定到
- *    根元素上，父组件 scoped 样式才能命中子组件根元素；
+ *  - 自定义组件标签（<Child />、<UI.Button />）：默认同样注入
+ *    `data-v-{hash}=""`；可用 `scopedAttr` 回调改成 `scopedId` 等自定义属性对；
  *  - 「变量当标签」场景：组件运行时会渲染成原生 DOM 标签时
  *    （如 `const Comp: any = tag || (href ? 'a' : 'button')`，`<Comp ... />`），
  *    可在该大写组件标签上加 marker `<Comp direct-scoped />`（属性名可用
- *    directScopedAttributeName 配置），让插件把它当普通 DOM 元素处理——
+ *    directAttr 配置），让插件把它当普通 DOM 元素处理——
  *    直接注入 `data-v-{hash}=""`，不再注入 scopedId。marker 是编译期指令，
  *    会从产物中移除，不会作为 prop 传给运行时；
  *  - 元素已存在同名属性时，用生成的 scope 属性覆盖。
@@ -169,15 +199,16 @@ export default function jsxScopedBabelPlugin(
 ): JsxScopedBabelPlugin {
   api.assertVersion?.(7)
 
-  const scopeAttr = resolveScopeAttr(options)
+  const { scopeAttr, scopeHash } = resolveScope(options)
   const types = api.types
   if (!types) {
     throw new Error('[@10coding/plugin-jsx-scoped] 需要 @babel/core >= 7.13（api.types 缺失）')
   }
 
-  const componentScoped = options.componentScoped ?? true
-  const scopedIdAttributeName = options.scopedIdAttributeName ?? 'scopedId'
-  const directScopedAttributeName = options.directScopedAttributeName ?? 'direct-scoped'
+  const [componentAttrName, componentAttrValue] = options.scopedAttr
+    ? options.scopedAttr(scopeHash)
+    : [scopeAttr, '']
+  const directAttr = options.directAttr ?? 'direct-scoped'
 
   return {
     name: '@10coding/plugin-jsx-scoped',
@@ -194,7 +225,7 @@ export default function jsxScopedBabelPlugin(
 
         // direct-scoped marker：编译期指令，从产物中移除；
         // 命中的大写组件按 DOM 元素处理（直接注入 data-v-{hash}）
-        const directScoped = takeJsxAttribute(attributes, directScopedAttributeName)
+        const directScoped = takeJsxAttribute(attributes, directAttr)
 
         if (isCustomComponentTag(name)) {
           if (directScoped) {
@@ -202,15 +233,13 @@ export default function jsxScopedBabelPlugin(
             upsertJsxAttribute(attributes, scopeAttr, types.stringLiteral(''), types)
             return
           }
-          // 组件 scoped：默认注入 scopedId="data-v-{hash}"，子组件自行取用
-          if (componentScoped) {
-            upsertJsxAttribute(
-              attributes,
-              scopedIdAttributeName,
-              types.stringLiteral(scopeAttr),
-              types,
-            )
-          }
+          // 自定义组件与 DOM 使用同一默认属性；允许通过 scopedAttr 替换为自定义属性对
+          upsertJsxAttribute(
+            attributes,
+            componentAttrName,
+            types.stringLiteral(componentAttrValue),
+            types,
+          )
           return
         }
 

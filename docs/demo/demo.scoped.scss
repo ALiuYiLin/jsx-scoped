@@ -24,7 +24,7 @@ $brand: #4f46e5;
 }
 
 // 父组件自己的 .card：编译后为 .card[data-v-父hash]，
-// 只命中带父 hash 的 DOM（卡片 1 与手动绑定了父 scopedId 的卡片 3）。
+// 只命中带父 hash 的 DOM（卡片 1 与手动展开父 data-v 的卡片 3）。
 .card {
   width: 210px;
   padding: 14px;

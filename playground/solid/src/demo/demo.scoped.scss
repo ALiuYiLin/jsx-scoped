@@ -48,7 +48,7 @@ $demo-radius: 14px;
   animation: jsx-scoped-pulse-solid 2.4s ease-in-out infinite;
 }
 
-// 命中子组件根元素（子组件把父级 scopedId 绑到根元素后生效）
+// 命中子组件根元素（子组件把父级 data-v 属性展开到根元素后生效）
 .child-root-solid {
   width: 220px;
   padding: 12px;

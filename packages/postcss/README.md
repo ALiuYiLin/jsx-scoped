@@ -134,8 +134,9 @@ const scopedCss = await transformScopedCss(css, 'data-v-3f2a9c1d')
   不再特殊处理（会按普通伪类/伪元素走常规追加逻辑）；
 - 含宏的规则处理后会插入一条 `/* jsx-scoped:{attr}:macro */` 注释用于幂等，压缩时会被移除。
 
-> 与组件 scoped（`scopedId`）的关系：`:deep(...)` 解决“父组件样式命中子组件内部
-> 任意后代”；`scopedId` 解决“子组件主动继承父作用域（含逐层绑定）”。两者互补。
+> 与组件 scoped 的关系：`:deep(...)` 解决“父组件样式命中子组件内部任意后代”；
+> 默认的 `data-v-*` 注入（或 `scopedAttr` 自定义属性对）解决“子组件把父级作用域
+> 属性展开到自己的元素上”。两者互补。
 
 ## scoped 动画名（@keyframes）
 

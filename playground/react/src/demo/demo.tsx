@@ -18,10 +18,10 @@ export default function Demo() {
       <div className="demo__row">
         <Card />
         <Pill label="plain .css scoped" />
-        {/* 组件 scoped：<ScopedRoot> 会被注入 scopedId="data-v-d875de6e"，
-            子组件把 scopedId 绑到根元素后，demo.scoped.scss 的 .scoped-root
+        {/* 自定义组件标签默认也会被注入 data-v-<父hash>；
+            ScopedRoot 把收到的 scope 属性展开到根元素，父级 .scoped-root
             规则才能命中它（左侧蓝色描边即父级 scope 生效的效果） */}
-        <ScopedRoot label="Child 根元素绑定了父级 scopedId" />
+        <ScopedRoot label="Child 根元素继承了父级 data-v" />
       </div>
 
       <div className="demo__footer">

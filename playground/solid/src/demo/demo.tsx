@@ -14,9 +14,9 @@ export default function Demo() {
       </p>
 
       <div class="demo__row">
-        {/* 组件 scoped：<DemoChild> 会被注入 scopedId="data-v-<hash>"，
-            子组件自行把 scopedId 绑到根元素后，父级 scoped 样式才能命中它 */}
-        <DemoChild label="Solid Child 根元素绑定了父级 scopedId" />
+        {/* 自定义组件默认注入 data-v-<父hash>；DemoChild 把它展开到根元素，
+            父级 scoped 样式因此能命中它 */}
+        <DemoChild label="Solid Child 根元素继承了父级 data-v" />
       </div>
 
       <div class="demo__inline">

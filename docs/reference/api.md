@@ -19,12 +19,10 @@ interface JsxScopedBabelOptions {
   scopeHash?: string
   /** hash 位数，默认 8 */
   hashLength?: number
-  /** 组件 scoped，默认 true（注入 scopedId） */
-  componentScoped?: boolean
-  /** scopedId 属性名，默认 'scopedId' */
-  scopedIdAttributeName?: string
+  /** 自定义组件标签上注入的属性对，默认直接注入 [`data-v-${hash}`, ''] */
+  scopedAttr?: (hash: string) => readonly [name: string, value: string]
   /** direct-scoped marker 属性名，默认 'direct-scoped' */
-  directScopedAttributeName?: string
+  directAttr?: string
 }
 ```
 
@@ -79,16 +77,12 @@ const css = transformScopedCss(source, 'data-v-aa80bcf8', { from: 'x.css' })
 
 ```ts
 interface JsxScopedViteOptions {
-  /** 一个组件导入多份 scoped 文件时的覆盖风险提示，默认 true */
-  warnMultiScopedImport?: boolean
   /** hash 位数（md5(组件文件绝对路径) 截取长度），默认 8 */
-  scopeHashLength?: number
-  /** 组件 scoped：默认 true，给自定义组件注入 scopedId */
-  componentScoped?: boolean
-  /** scopedId 属性名，默认 'scopedId' */
-  scopedIdAttributeName?: string
+  hashLength?: number
+  /** 自定义组件标签上注入的属性对；默认直接注入 data-v-{hash} */
+  scopedAttr?: (hash: string) => readonly [name: string, value: string]
   /** direct-scoped marker 属性名，默认 'direct-scoped' */
-  directScopedAttributeName?: string
+  directAttr?: string
   /** 会话级共享状态 registry */
   registry?: JsxScopedRegistry
   /** true 时本实例独占全新 registry */
@@ -165,7 +159,7 @@ R.dispose() // reset 的语义别名：本 registry 不再使用
 
 ### 其它导出类型
 
-`JsxScopedRegistry`、`JsxScopedViteOptions`、`TransformScopedResult`、
+`JsxScopedRegistry`、`JsxScopedViteOptions`、`ScopedAttr`、`TransformScopedResult`、
 `ParsedVirtualId` / `FileVirtualId` / `InlineVirtualId`、`SourceMapLike`、
 `AdditionalData`（vite css.preprocessorOptions 透传类型）。
 
@@ -175,5 +169,7 @@ R.dispose() // reset 的语义别名：本 registry 不再使用
   `@10coding/vite-plugin-jsx-scoped/client`；
 - **构建报“组件 X 导入了 scoped 文件，而该文件已属于组件 Y”**：同一
   `*.scoped.*` 被两个组件共享，属于设计限制——每个组件应维护自己的 scoped 文件；
-- **只想让部分组件标签带属性**：`componentScoped: false` 全局关，需要继承的组件
-  手动处理，或用 `scopedIdAttributeName` 改名避免与业务 prop 冲突。
+- **构建报“每个组件只允许导入一个 `.scoped.*` 文件”**：一个组件只能保留一个
+  外部 scoped 样式文件；内联 `<style scoped>` 不参与这个限制，可以继续多个；
+- **想让组件标签使用 `scopedId` 之类的自定义属性**：配置
+  `scopedAttr: (hash) => ['scopedId', hash]`；DOM 元素仍固定注入 `data-v-{hash}`。

@@ -17,7 +17,7 @@
     "demo:solid": "pnpm --filter @10coding/example-solid dev",
     "demo:vue": "pnpm --filter @10coding/example-vue dev",
     "verify:demo:vue": "pnpm --filter @10coding/example-vue verify",
-    "test": "pnpm --filter @10coding/plugin-jsx-scoped test && pnpm --filter @10coding/postcss-jsx-scoped test",
+    "test": "pnpm --filter @10coding/plugin-jsx-scoped test && pnpm --filter @10coding/postcss-jsx-scoped test && pnpm --filter @10coding/vite-plugin-jsx-scoped test",
     "changeset": "changeset",
     "version:packages": "changeset version",
     "release": "pnpm build && changeset version && changeset publish",
@@ -33,6 +33,6 @@
     "react-dom": "^19.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "@10coding/vite-plugin-jsx-scoped": "^0.6.0"
+    "@10coding/vite-plugin-jsx-scoped": "workspace:*"
   }
 }

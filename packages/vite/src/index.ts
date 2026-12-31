@@ -13,6 +13,7 @@ export type {
   JsxScopedRegistry,
   JsxScopedViteOptions,
   ParsedVirtualId,
+  ScopedAttr,
   SourceMapLike,
   TransformScopedResult,
 } from './pipeline'
