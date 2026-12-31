@@ -4,6 +4,15 @@
   "description": "Vue-like scoped styles for JSX/TSX — Vite plugin by default, with Babel and PostCSS subpath entries",
   "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ALiuYiLin/jsx-scoped.git",
+    "directory": "packages/jsx-scoped"
+  },
+  "homepage": "https://aliuyilin.github.io/jsx-scoped/",
+  "bugs": {
+    "url": "https://github.com/ALiuYiLin/jsx-scoped/issues"
+  },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
