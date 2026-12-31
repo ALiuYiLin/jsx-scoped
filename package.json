@@ -20,8 +20,6 @@
     "test": "pnpm --filter @10coding/jsx-scoped test",
     "changeset": "changeset",
     "version:packages": "changeset version",
-    "release": "pnpm build && changeset version && changeset publish",
-    "publish:packages": "pnpm -r publish",
     "docs:dev": "vitepress-react dev docs",
     "docs:build": "vitepress-react build docs",
     "docs:preview": "vitepress-react preview docs"

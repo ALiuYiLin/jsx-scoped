@@ -58,29 +58,47 @@ Vue JSX 示例（`playground/vue`）包含：外部 `*.scoped.scss` / `*.scoped.
 以及 Vue 的 **attrs 透传零改造 child-root 继承**，详见
 [playground/vue/README.md](./playground/vue/README.md)。
 
-## 发布（changesets）
+## 发布（changesets + OIDC trusted publishing）
 
 可发布包只有 `@10coding/jsx-scoped`，用
-[changesets](https://github.com/changesets/changesets) 管理版本与发布；
-示例应用为 private 包，不参与版本号变更与发布。
+[changesets](https://github.com/changesets/changesets) 管理版本，发布由
+[`.github/workflows/release.yml`](./.github/workflows/release.yml) 在 GitHub Actions
+中完成。
 
-**一条命令发布**（`pnpm release` = 预构建 + 自动 version + publish）：
+### 发版流程
 
 ```bash
-pnpm changeset   # 1. 写变更集（.changeset/*.md）—— 之后随时可发布
-pnpm release     # 2. 预构建 → changeset version（消费 md、升版本、生成 CHANGELOG、
-                 #    自动 git commit）→ changeset publish（发 npm + 打 git tag）
+pnpm changeset          # 写变更集（如需要）
+pnpm version:packages   # 消费变更集、升版本、生成 CHANGELOG
+git push                # 推送版本提交
 ```
 
-> 说明：`.changeset/*.md` 只是待发布清单，`changeset publish` 本身不消费它；
-> release 脚本内置了 `changeset version` 才会真正升版本。`commit: true` 让
-> version 自动提交（发布前请保持工作区干净）。若想手动分步（先审版本变更再发）：
-> `pnpm version:packages` 提交后，再执行 `pnpm build && changeset publish`。
+然后在 GitHub Actions 中运行 **Release** 工作流（`workflow_dispatch`），或者推送
+版本 tag：
 
-- 包的 `prepublishOnly: pnpm build` 保证发布前先出 dist（预构建）；
-  `pnpm publish:packages`（`pnpm -r publish`）等价入口，同样会先执行预构建。
-- 配置见 `.changeset/config.json`：`access: public`（`@10coding` scope 需公开发布）、
-  `baseBranch: master`；发布需要 npm 仓库凭据（如 `NPM_TOKEN` 环境变量）。
+```bash
+git tag @10coding/jsx-scoped@0.8.0
+git push origin @10coding/jsx-scoped@0.8.0
+```
+
+工作流会依次：
+
+1. `pnpm install --frozen-lockfile`、`pnpm test`（包含构建与三个入口的校验）；
+2. 检查 npm 上是否已有当前版本，已发布则跳过 publish；
+3. 未发布时在 `packages/jsx-scoped` 执行 `npm publish --provenance --access public`；
+4. 创建或复用 `@10coding/jsx-scoped@<version>` 标签，并创建 GitHub Release。
+
+### npm Trusted Publisher 配置（第一次使用前）
+
+在 npm 的 `@10coding/jsx-scoped` 包设置里配置 Trusted Publisher：
+
+- Provider：GitHub Actions
+- Repository：`ALiuYiLin/jsx-scoped`
+- Workflow filename：`release.yml`
+- Environment：留空（工作流未使用 GitHub Environment）
+
+工作流只通过 OIDC 获取临时发布凭据，**不需要也不使用 `NPM_TOKEN`**。不要在
+仓库 Secrets 里配置 `NODE_AUTH_TOKEN` / `NPM_TOKEN`，否则可能覆盖 OIDC。
 
 ## 在项目里使用
 
