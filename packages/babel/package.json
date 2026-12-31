@@ -25,7 +25,7 @@
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit",
-    "test": "pnpm build && node scripts/verify.mjs",
+    "test": "pnpm build && node test/verify.mjs",
     "prepublishOnly": "pnpm build"
   },
   "publishConfig": {

@@ -1,5 +1,5 @@
 // @10coding/postcss-jsx-scoped 测试
-// 用法：pnpm test（= build + node scripts/verify.mjs）
+// 用法：pnpm test（= build + node test/verify.mjs）
 import assert from 'node:assert/strict'
 import postcss from 'postcss'
 import postcssJsxScoped, { transformScopedCss } from '../dist/index.js'

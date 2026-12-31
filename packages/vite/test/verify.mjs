@@ -1,5 +1,5 @@
 // @10coding/vite-plugin-jsx-scoped 编排层冒烟验证
-// 用法：pnpm test（= build + node scripts/verify.mjs）
+// 用法：pnpm test（= build + node test/verify.mjs）
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
