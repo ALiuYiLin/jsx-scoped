@@ -1,4 +1,4 @@
-import jsxScopedVitePlugin from '@10coding/vite-plugin-jsx-scoped'
+import jsxScopedVitePlugin from '@10coding/jsx-scoped'
 import { defineConfig } from '@10coding/vitepress-react'
 
 // https://vitepress.dev/reference/site-config

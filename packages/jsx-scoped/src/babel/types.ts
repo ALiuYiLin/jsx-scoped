@@ -1,5 +1,5 @@
 /**
- * @10coding/plugin-jsx-scoped 的插件配置。
+ * @10coding/jsx-scoped/babel 的插件配置。
  *
  * scope 属性名优先级：
  *   1. scopeAttr（显式给定完整属性名）

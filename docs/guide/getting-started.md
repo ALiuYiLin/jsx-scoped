@@ -10,13 +10,14 @@ jsx-scoped 给 **JSX/TSX（React 等）** 提供 Vue-like 的组件级样式隔�
 `data-v-{hash}`，JSX 元素自动带上该属性，`*.scoped.*` / 内联
 `<style scoped>` 编译后选择器追加 `[data-v-{hash}]`，规则只命中本组件 DOM。
 
-仓库内三个 npm 包分层协作：
+所有能力都在一个 npm 包中，通过入口区分：
 
-| 包 | 职责 |
+| 入口 | 职责 |
 | --- | --- |
-| `@10coding/plugin-jsx-scoped` | JSX 侧：分析 + hash 工具 + Babel 注入插件 |
-| `@10coding/postcss-jsx-scoped` | CSS 侧：选择器追加 `[data-v-{hash}]` |
-| `@10coding/vite-plugin-jsx-scoped` | Vite 集成：transform / 虚拟 css 模块 / 预处理器 / HMR |
+| `@10coding/jsx-scoped` | Vite 插件（默认入口）：transform / 虚拟 css 模块 / 预处理器 / HMR |
+| `@10coding/jsx-scoped/babel` | Babel 插件 + hash 工具（自行编排时使用） |
+| `@10coding/jsx-scoped/postcss` | PostCSS 插件 + `transformScopedCss`（自行编排时使用） |
+| `@10coding/jsx-scoped/client` | `*.scoped.*` 的 TS 类型声明 |
 
 特性速览：
 
@@ -31,11 +32,10 @@ jsx-scoped 给 **JSX/TSX（React 等）** 提供 Vue-like 的组件级样式隔�
 ## 安装
 
 ```bash
-pnpm add -D @10coding/vite-plugin-jsx-scoped
+pnpm add -D @10coding/jsx-scoped
 ```
 
-依赖会自动带上 babel / postcss 两包；单独使用它们亦可按需安装
-（见 [API 参考](/reference/api)）。
+Babel / PostCSS 入口已包含在同一包中，无需单独安装（见 [API 参考](/reference/api)）。
 
 > **Vite 版本**：支持 Vite 5 / 6 / 7 / 8。Vite 8 的 Rolldown 内核已实测
 > （dev 注入 + HMR + 生产构建 + `resolve.alias` 与 Vite 6 行为一致）；
@@ -50,7 +50,7 @@ pnpm add -D @10coding/vite-plugin-jsx-scoped
 // JSX 编译插件之前
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import jsxScoped from '@10coding/vite-plugin-jsx-scoped'
+import jsxScoped from '@10coding/jsx-scoped'
 
 export default defineConfig({
   plugins: [jsxScoped(), react()]
@@ -70,7 +70,7 @@ Vue JSX（Vue 3 + `@vitejs/plugin-vue-jsx`）同样适用，只是插件顺序�
 // tsconfig.json
 {
   "compilerOptions": {
-    "types": ["vite/client", "@10coding/vite-plugin-jsx-scoped/client"]
+    "types": ["vite/client", "@10coding/jsx-scoped/client"]
   }
 }
 ```

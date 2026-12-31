@@ -25,10 +25,10 @@ JSX 侧(transform)                         CSS 侧(虚拟模块 load)
   `sha256(normalize(path.relative(root, componentFilePath))).slice(0, 8)`。
   同一组件的全部 scoped 资源共用一把；不同文件路径 → 不同 hash → 互不泄漏。
   md 页面场景则是页面 md 文件路径。
-- **JSX 侧**（`@10coding/plugin-jsx-scoped` + Vite 包的 extractor）：命中
+- **JSX 侧**（`@10coding/jsx-scoped/babel` + 默认入口的 extractor）：命中
   `.scoped.(css|scss|sass|less)` 导入或 `<style scoped>` 即开启，Babel 负责注入属性，
   extractor 负责改写导入、提取内联样式。
-- **CSS 侧**（`@10coding/postcss-jsx-scoped`）：选择器规则内置自 Vue 3.5.43
+- **CSS 侧**（`@10coding/jsx-scoped/postcss`）：选择器规则内置自 Vue 3.5.43
   scoped PostCSS 插件；样式被改写为**虚拟 `.css` 模块**的 import，由 vite 插件
   `load` 时处理（见下）。
 
@@ -75,7 +75,7 @@ CSS 处理而不二次预处理。
 - 组件 / scoped 样式文件变更 → 失效对应虚拟模块，dev 下样式随热更刷新；
 - 内联样式登记、文件归属校验、HMR 失效映射、提示去重都由 Vite 插件实例内部维护，
   不对外暴露 registry / pipeline；
-- 需要脱离 Vite 自行编排时，直接组合 Babel 包与 PostCSS 包，而不是调用 Vite 插件
+- 需要脱离 Vite 自行编排时，直接组合 `/babel` 与 `/postcss` 入口，而不是调用 Vite 插件
   的内部实现。
 
 ## CSS 追加规则细节
@@ -94,4 +94,4 @@ Vue SFC `<style scoped>` 一致，包括：
 
 `:slotted()` 目前只有 CSS 侧对齐 Vue（生成 `[data-v-x-s]`），JSX 侧尚未注入
 对应 DOM 属性；完整规则见
-[packages/postcss/README.md](https://github.com/ALiuYiLin/jsx-scoped/blob/master/packages/postcss/README.md)。
+[包 README](https://github.com/ALiuYiLin/jsx-scoped/blob/master/packages/jsx-scoped/README.md#css-规则)。

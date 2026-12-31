@@ -16,9 +16,11 @@
 ```
 jsx-scoped/
 ├─ packages/
-│  ├─ babel/     → @10coding/plugin-jsx-scoped      # Babel 插件：注入 data-v-{hash}
-│  ├─ postcss/   → @10coding/postcss-jsx-scoped     # PostCSS 插件：选择器追加 [data-v-{hash}]
-│  └─ vite/      → @10coding/vite-plugin-jsx-scoped # Vite 主入口：编排以上两者 + 预处理编译
+│  └─ jsx-scoped/ → @10coding/jsx-scoped
+│      ├─ 默认入口：Vite 插件（JSX / 虚拟 CSS / 预处理 / HMR）
+│      ├─ /babel：Babel 插件 + hash 工具
+│      ├─ /postcss：PostCSS 插件 + transformScopedCss
+│      └─ /client：*.scoped.* 类型声明
 └─ playground/
    ├─ react/     → React 示例（demo.tsx + demo.scoped.scss 等）
    ├─ solid/     → Solid 示例（验证非 React 的 JSX 框架同样生效）
@@ -33,7 +35,7 @@ jsx-scoped/
 
 ```bash
 pnpm install
-pnpm build          # 构建三个包
+pnpm build          # 构建 @10coding/jsx-scoped
 pnpm demo           # 启动 React 示例（vite dev）
 pnpm build:demo     # 生产构建 React 示例
 pnpm demo:solid     # 启动 Solid 示例
@@ -58,9 +60,9 @@ Vue JSX 示例（`playground/vue`）包含：外部 `*.scoped.scss` / `*.scoped.
 
 ## 发布（changesets）
 
-三个可发布包（`@10coding/plugin-jsx-scoped`、`@10coding/postcss-jsx-scoped`、
-`@10coding/vite-plugin-jsx-scoped`）用 [changesets](https://github.com/changesets/changesets)
-管理版本与发布；示例应用为 private 包，不参与版本号变更与发布。
+可发布包只有 `@10coding/jsx-scoped`，用
+[changesets](https://github.com/changesets/changesets) 管理版本与发布；
+示例应用为 private 包，不参与版本号变更与发布。
 
 **一条命令发布**（`pnpm release` = 预构建 + 自动 version + publish）：
 
@@ -75,8 +77,8 @@ pnpm release     # 2. 预构建 → changeset version（消费 md、升版本、
 > version 自动提交（发布前请保持工作区干净）。若想手动分步（先审版本变更再发）：
 > `pnpm version:packages` 提交后，再执行 `pnpm build && changeset publish`。
 
-- 三个包的 `prepublishOnly: pnpm build` 保证发布前先出 dist（预构建）；
-  `pnpm publish:packages`（`pnpm -r publish`）等价入口，同样会先执行各包预构建。
+- 包的 `prepublishOnly: pnpm build` 保证发布前先出 dist（预构建）；
+  `pnpm publish:packages`（`pnpm -r publish`）等价入口，同样会先执行预构建。
 - 配置见 `.changeset/config.json`：`access: public`（`@10coding` scope 需公开发布）、
   `baseBranch: master`；发布需要 npm 仓库凭据（如 `NPM_TOKEN` 环境变量）。
 
@@ -86,7 +88,7 @@ pnpm release     # 2. 预构建 → changeset version（消费 md、升版本、
 // vite.config.ts —— 注意：jsxScoped 必须排在 react() 之前
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import jsxScoped from '@10coding/vite-plugin-jsx-scoped'
+import jsxScoped from '@10coding/jsx-scoped'
 
 export default defineConfig({
   plugins: [jsxScoped(), react()],
@@ -126,7 +128,7 @@ export default function Demo() {
 ```jsonc
 {
   "compilerOptions": {
-    "types": ["vite/client", "@10coding/vite-plugin-jsx-scoped/client"],
+    "types": ["vite/client", "@10coding/jsx-scoped/client"],
     "noUncheckedSideEffectImports": true
   }
 }
@@ -149,7 +151,7 @@ Vue 3 + `@vitejs/plugin-vue-jsx` 下同样适用（`playground/vue` 示例已实
 ```ts
 // vite.config.ts —— 与 React 一样：jsxScoped() 必须排在 vueJsx() 之前
 import vueJsx from '@vitejs/plugin-vue-jsx'
-import jsxScoped from '@10coding/vite-plugin-jsx-scoped'
+import jsxScoped from '@10coding/jsx-scoped'
 
 export default defineConfig({
   plugins: [jsxScoped(), vueJsx()],
@@ -236,11 +238,11 @@ export default function Demo() {
 | 阶段 | 输入 | 动作 | 输出 |
 | --- | --- | --- | --- |
 | 1. Vite transform 扫描 | tsx/jsx 源码 + 组件路径 + Vite root | 匹配 `*.scoped.(css\|scss\|sass\|less)` 导入、扫描 `<style scoped>`；命中即用 **sha256(相对 root 的组件路径)** 前 8 位生成 `data-v-{hash}` 并登记 | 标记开启 + ComponentScopeInfo |
-| 2. Babel 插件（@10coding/plugin-jsx-scoped） | JSX AST + 组件路径/scopeAttr | 给 JSX DOM 元素注入 `data-v-{hash}`；自定义组件默认同样注入 `data-v-{hash}`，可用 `scopedAttr` 换成自定义属性对；跳过 Fragment、文本、`<style>`；同名属性覆盖 | 修改后的 JSX AST |
+| 2. Babel 入口（@10coding/jsx-scoped/babel） | JSX AST + 组件路径/scopeAttr | 给 JSX DOM 元素注入 `data-v-{hash}`；自定义组件默认同样注入 `data-v-{hash}`，可用 `scopedAttr` 换成自定义属性对；跳过 Fragment、文本、`<style>`；同名属性覆盖 | 修改后的 JSX AST |
 | 3. 样式编译（Vite 插件 load） | 样式资源 + ComponentScopeInfo | scss/sass → sass；less → less；css 直用；**先编译成普通 CSS** | 纯 CSS |
-| 4. PostCSS 插件（@10coding/postcss-jsx-scoped） | CSS AST + scopeAttr | 内置 Vue 3.5.43 scoped 插件：普通选择器、`:deep/:slotted/:global`、容器伪类、通配符、`@keyframes` 等规则均与 Vue 一致 | 最终 scoped CSS |
+| 4. PostCSS 入口（@10coding/jsx-scoped/postcss） | CSS AST + scopeAttr | 内置 Vue 3.5.43 scoped 插件：普通选择器、`:deep/:slotted/:global`、容器伪类、通配符、`@keyframes` 等规则均与 Vue 一致 | 最终 scoped CSS |
 
-> 在 Vite 中，第 3、4 步由 `@10coding/vite-plugin-jsx-scoped` 的虚拟 css 模块完成：
+> 在 Vite 中，第 3、4 步由 `@10coding/jsx-scoped` 的虚拟 css 模块完成：
 > 组件里的 scoped 导入被改写到虚拟模块，load 阶段读原文件 → 预处理 → 交给
 > postcss 插件追加属性 → 以普通 `.css` 模块交还 Vite css 管线
 > （dev 注入 + HMR、build 抽取 css 产物均由 Vite 原生完成）。
@@ -285,11 +287,9 @@ interface JsxScopedViteOptions {
 }
 ```
 
-## 各包文档
+## 包文档
 
-- [packages/babel/README.md](./packages/babel/README.md) —— Babel 插件（注入）
-- [packages/postcss/README.md](./packages/postcss/README.md) —— PostCSS 插件（追加选择器）
-- [packages/vite/README.md](./packages/vite/README.md) —— Vite 插件（编排）
+- [packages/jsx-scoped/README.md](./packages/jsx-scoped/README.md) —— 安装、Vite / Babel / PostCSS 入口说明
 
 ## 组件 scoped（child-root 继承）
 
@@ -343,7 +343,7 @@ marker。只有配置了 `scopedAttr` 时，marker 才用于强制某处仍按�
 ```
 
 marker 为编译期指令、不泄漏为 prop；属性名可经 `directAttr`
-配置。详见 [packages/babel/README.md](./packages/babel/README.md#变量当标签comp-direct-scoped-)。
+配置。详见 [包 README](./packages/jsx-scoped/README.md)。
 
 ## 已知限制（v1）
 

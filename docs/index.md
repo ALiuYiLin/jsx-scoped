@@ -21,8 +21,8 @@ features:
     details: 纯 JSX AST 注入，React / Solid / Vue JSX / md 生成的 TSX 通用
   - title: 默认注入与 scopedAttr
     details: 自定义组件默认注入 data-v-*；需要用 scopedId 等写法时，用 scopedAttr 回调自定义属性对
-  - title: 三包分层
-    details: plugin-jsx-scoped / postcss-jsx-scoped / vite-plugin-jsx-scoped
+  - title: 一个包，三个入口
+    details: jsx-scoped 默认是 Vite 插件；/babel 与 /postcss 供自行编排
   - title: 虚拟 css 模块
     details: 交给 Vite 原生管线——dev 注入、HMR、build 产物全部开箱即用
   - title: 可自行组合

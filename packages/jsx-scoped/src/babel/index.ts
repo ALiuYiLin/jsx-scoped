@@ -66,7 +66,7 @@ function resolveScope(options: JsxScopedBabelOptions): {
 
   if (!scopeAttr) {
     throw new Error(
-      '[@10coding/plugin-jsx-scoped] 缺少必要配置：请至少提供 componentFilePath（推荐），' +
+      '[@10coding/jsx-scoped/babel] 缺少必要配置：请至少提供 componentFilePath（推荐），' +
         '或 scopeAttr / scopeHash 之一。',
     )
   }
@@ -201,7 +201,7 @@ export default function jsxScopedBabelPlugin(
   const { scopeAttr, scopeHash } = resolveScope(options)
   const types = api.types
   if (!types) {
-    throw new Error('[@10coding/plugin-jsx-scoped] 需要 @babel/core >= 7.13（api.types 缺失）')
+    throw new Error('[@10coding/jsx-scoped/babel] 需要 @babel/core >= 7.13（api.types 缺失）')
   }
 
   const [componentAttrName, componentAttrValue] = options.scopedAttr
@@ -210,7 +210,7 @@ export default function jsxScopedBabelPlugin(
   const directAttr = options.directAttr ?? 'direct-scoped'
 
   return {
-    name: '@10coding/plugin-jsx-scoped',
+    name: '@10coding/jsx-scoped/babel',
     visitor: {
       JSXElement(path: JsxPathLike) {
         const node = path.node

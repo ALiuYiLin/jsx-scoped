@@ -1,12 +1,10 @@
 ---
-'@10coding/plugin-jsx-scoped': minor
-'@10coding/postcss-jsx-scoped': minor
-'@10coding/vite-plugin-jsx-scoped': minor
+'@10coding/jsx-scoped': minor
 ---
 
 scoped CSS 规则与 hash 对齐 Vue：
 
-- `@10coding/postcss-jsx-scoped` 改为内置 Vue 3.5.43 `@vue/compiler-sfc` 的
+- `@10coding/jsx-scoped/postcss` 改为内置 Vue 3.5.43 `@vue/compiler-sfc` 的
   scoped PostCSS 插件源码（MIT，保留署名），移除自研选择器改写；行为与 Vue SFC
   `<style scoped>` 一致，包括 `:deep()` / `::v-deep()`、`:global()`、`:slotted()`、
   容器伪类、通配符、CSS nesting、旧 `>>>` / `/deep/` 写法的兼容与告警；

@@ -1,4 +1,4 @@
-// @10coding/vite-plugin-jsx-scoped 冒烟验证
+// @10coding/jsx-scoped 冒烟验证
 // 用法：pnpm test（= build + node test/verify.mjs）
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'

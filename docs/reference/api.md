@@ -1,11 +1,11 @@
 ---
 title: API 参考
-description: jsx-scoped 三包 API —— plugin-jsx-scoped（babel 插件 + hash 工具）、postcss-jsx-scoped（transformScopedCss）、vite-plugin-jsx-scoped（Vite 插件配置）
+description: jsx-scoped API —— 单包多入口：Vite 插件（默认）、/babel（Babel 插件 + hash 工具）、/postcss（transformScopedCss）、/client（类型声明）
 ---
 
 # API 参考
 
-## @10coding/plugin-jsx-scoped
+## @10coding/jsx-scoped/babel
 
 ### 配置项（Babel 插件）
 
@@ -37,18 +37,18 @@ import {
   createScopeAttr,        // (hash) => 'data-v-{hash}'
   computeScopeAttr,       // (filePath, root?) => 'data-v-{hash}'
   normalizeComponentPath, // Windows 反斜杠归一化为 '/'
-} from '@10coding/plugin-jsx-scoped'
+} from '@10coding/jsx-scoped/babel'
 ```
 
-## @10coding/postcss-jsx-scoped
+## @10coding/jsx-scoped/postcss
 
 选择器改写规则内置自 Vue 3.5.43 `@vue/compiler-sfc` 的 scoped PostCSS 插件
 （MIT），行为与 Vue SFC `<style scoped>` 一致。
 
 ```ts
 import postcss from 'postcss'
-import postcssJsxScoped from '@10coding/postcss-jsx-scoped' // PostCSS 插件（默认导出）
-import { transformScopedCss } from '@10coding/postcss-jsx-scoped'
+import postcssJsxScoped from '@10coding/jsx-scoped/postcss' // PostCSS 插件（默认导出）
+import { transformScopedCss } from '@10coding/jsx-scoped/postcss'
 
 // 异步：返回追加好 scope 属性的 css 文本
 const css = await transformScopedCss(source, 'data-v-3f2a9c1d', { from: 'x.css' })
@@ -82,9 +82,9 @@ PostCSS 插件工厂选项：`scopeAttr`、`scopeHash`、`resolveScope(from)`。
   也以 Vue 为准；
 - `:slotted()` 目前只有 CSS 侧 `-s` 属性支持，JSX 侧尚未注入对应 DOM 属性。
 
-完整规则见 [PostCSS README](https://github.com/ALiuYiLin/jsx-scoped/blob/master/packages/postcss/README.md)。
+完整规则见 [包 README](https://github.com/ALiuYiLin/jsx-scoped/blob/master/packages/jsx-scoped/README.md#css-规则)。
 
-## @10coding/vite-plugin-jsx-scoped
+## @10coding/jsx-scoped（Vite 插件）
 
 ### 配置项
 
@@ -115,7 +115,7 @@ Vite 插件使用 `config.root`。
 
 ### client 模块声明
 
-`@10coding/vite-plugin-jsx-scoped/client` 声明了 `*.scoped.{css,scss,sass,less}`
+`@10coding/jsx-scoped/client` 声明了 `*.scoped.{css,scss,sass,less}`
 模块类型；在 tsconfig `types` 引入即可（见[快速开始](/guide/getting-started)）。
 
 ### 导出
@@ -124,12 +124,12 @@ Vite 插件使用 `config.root`。
 - 类型：`JsxScopedViteOptions`
 
 Vite 插件不对外暴露可编程 pipeline 或 registry。需要脱离 Vite 自行编排时，
-直接使用 `@10coding/plugin-jsx-scoped` 与 `@10coding/postcss-jsx-scoped`。
+直接用 `@10coding/jsx-scoped/babel` 与 `@10coding/jsx-scoped/postcss`。
 
 ## 常见问题
 
 - **`.scoped.scss` 导入 TS 报错**：tsconfig `types` 加
-  `@10coding/vite-plugin-jsx-scoped/client`；
+  `@10coding/jsx-scoped/client`；
 - **构建报“组件 X 导入了 scoped 文件，而该文件已属于组件 Y”**：同一
   `*.scoped.*` 被两个组件共享，属于设计限制——每个组件应维护自己的 scoped 文件；
 - **构建报“每个组件只允许导入一个 `.scoped.*` 文件”**：一个组件只能保留一个

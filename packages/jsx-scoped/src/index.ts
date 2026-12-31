@@ -5,17 +5,17 @@ import { JsxScopedPipeline, type JsxScopedViteOptions } from './pipeline'
 export type { JsxScopedViteOptions } from './pipeline'
 
 /**
- * @10coding/vite-plugin-jsx-scoped 主入口。
+ * @10coding/jsx-scoped 主入口（Vite 插件）。
  *
  * 工作流:
  *  1. transform(.tsx/.jsx,pre 阶段):收集 *.scoped.* 导入与内联 <style scoped>,
  *     生成 scope 属性,Babel 注入 + 改写导入 + 提取内联样式;
  *  2. resolveId / load(虚拟 css 模块):预处理(sass/less/css)→
- *     @10coding/postcss-jsx-scoped 追加 [data-v-{hash}] → 交给 Vite css 管线;
+ *     @10coding/jsx-scoped/postcss 追加 [data-v-{hash}] → 交给 Vite css 管线;
  *  3. handleHotUpdate:组件/样式文件变更联动失效虚拟 css 模块。
  *
  * 插件仅负责在 Vite 管线内组合 JSX 与 CSS 两侧；需要脱离 Vite 自行编排时，
- * 直接使用 @10coding/plugin-jsx-scoped 与 @10coding/postcss-jsx-scoped 两个包。
+ * 直接使用 `@10coding/jsx-scoped/babel` 与 `@10coding/jsx-scoped/postcss`。
  *
  * ⚠️ 插件必须排在 @vitejs/plugin-react / preact 等 JSX 转换插件之前:
  * ```ts
@@ -28,7 +28,7 @@ export default function jsxScopedVitePlugin(
   const pipeline = new JsxScopedPipeline(options)
 
   return {
-    name: '@10coding/vite-plugin-jsx-scoped',
+    name: '@10coding/jsx-scoped',
     enforce: 'pre',
 
     configResolved(resolved) {

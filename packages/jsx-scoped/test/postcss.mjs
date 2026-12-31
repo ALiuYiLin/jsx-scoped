@@ -1,8 +1,8 @@
-// @10coding/postcss-jsx-scoped 测试
+// @10coding/jsx-scoped/postcss 测试
 // 用法：pnpm test（= build + node test/verify.mjs）
 import assert from 'node:assert/strict'
 import postcss from 'postcss'
-import postcssJsxScoped, { transformScopedCss } from '../dist/index.js'
+import postcssJsxScoped, { transformScopedCss } from '../dist/postcss.js'
 
 const ATTR = 'data-v-3f2a9c1d'
 

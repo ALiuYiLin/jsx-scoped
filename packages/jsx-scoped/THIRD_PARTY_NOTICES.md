@@ -1,10 +1,14 @@
 # Third-party notices
 
-## Vue (`@vitejs/plugin-vue`)
+## Vue
 
-`src/hash.ts` follows the `filepath` scope-id generation of
-[`@vitejs/plugin-vue`](https://github.com/vitejs/vite-plugin-vue):
-`sha256(normalized root-relative path).slice(0, 8)`.
+The PostCSS scoped selector rules and the filepath hash mode are based on Vue:
+
+- `src/postcss/vendor/vueScopedPlugin.ts` ports the scoped PostCSS plugin from
+  [`vuejs/core`](https://github.com/vuejs/core/blob/v3.5.43/packages/compiler-sfc/src/style/pluginScoped.ts),
+  version 3.5.43.
+- `src/babel/hash.ts` follows the `filepath` scope-id generation of
+  [`@vitejs/plugin-vue`](https://github.com/vitejs/vite-plugin-vue).
 
 Copyright (c) 2018-present, Yuxi (Evan) You
 

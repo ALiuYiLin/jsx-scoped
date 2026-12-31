@@ -1,7 +1,11 @@
 import { defineConfig } from 'tsup'
 
 export default defineConfig({
-  entry: ['src/index.ts'],
+  entry: {
+    index: 'src/index.ts',
+    babel: 'src/babel/index.ts',
+    postcss: 'src/postcss/index.ts',
+  },
   format: ['esm', 'cjs'],
   dts: true,
   sourcemap: true,
@@ -9,9 +13,10 @@ export default defineConfig({
   target: 'node18',
   outDir: 'dist',
   external: [
-    '@10coding/plugin-jsx-scoped',
-    '@10coding/postcss-jsx-scoped',
     '@babel/core',
+    '@babel/parser',
+    'postcss',
+    'postcss-selector-parser',
     'vite',
     'sass',
     'less',

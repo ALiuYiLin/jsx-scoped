@@ -1,5 +1,5 @@
 /**
- * @10coding/vite-plugin-jsx-scoped/client —— 模块声明（类型）
+ * @10coding/jsx-scoped/client —— 模块声明（类型）
  *
  * 让 TypeScript 识别 `*.scoped.{css,scss,sass,less}` 这类命名约定的样式导入，
  * 避免 "Cannot find module './xxx.scoped.scss'" (TS2307) 报错。
@@ -10,14 +10,14 @@
  * ```jsonc
  * {
  *   "compilerOptions": {
- *     "types": ["@10coding/vite-plugin-jsx-scoped/client"]
+ *     "types": ["@10coding/jsx-scoped/client"]
  *   }
  * }
  * ```
  *
  * 2) 三斜线引用：
  * ```ts
- * /// <reference types="@10coding/vite-plugin-jsx-scoped/client" />
+ * /// <reference types="@10coding/jsx-scoped/client" />
  * ```
  *
  * 建议同时开启 TS 5.6+ 的严格副作用导入检查，让这类声明真正被用到：

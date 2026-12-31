@@ -6,7 +6,7 @@
     "jsx": "react-jsx",
     "useDefineForClassFields": true,
     "noEmit": true,
-    "types": ["vite/client", "@10coding/vite-plugin-jsx-scoped/client"],
+    "types": ["vite/client", "@10coding/jsx-scoped/client"],
     "noUncheckedSideEffectImports": true
   },
   "include": ["src", "vite.config.ts"]

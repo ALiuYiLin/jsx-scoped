@@ -13,7 +13,7 @@
 import { fileURLToPath, URL } from 'node:url'
 
 import vueJsx from '@vitejs/plugin-vue-jsx'
-import jsxScoped from '@10coding/vite-plugin-jsx-scoped'
+import jsxScoped from '@10coding/jsx-scoped'
 
 export default defineConfig({
   plugins: [jsxScoped(), vueJsx()],
@@ -36,7 +36,7 @@ export default defineConfig({
   "compilerOptions": {
     "jsx": "preserve",
     "jsxImportSource": "vue",
-    "types": ["vite/client", "@10coding/vite-plugin-jsx-scoped/client"],
+    "types": ["vite/client", "@10coding/jsx-scoped/client"],
     "noUncheckedSideEffectImports": true,
     "paths": { "@/*": ["./src/*"] }
   }

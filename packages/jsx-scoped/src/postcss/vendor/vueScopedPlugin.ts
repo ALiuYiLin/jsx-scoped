@@ -15,7 +15,7 @@ const animationRE = /^(?:-\w+-)?animation$/
 const keyframesRE = /^(?:-\w+-)?keyframes$/
 
 function warn(message: string): void {
-  console.warn(`[@10coding/postcss-jsx-scoped] ${message}`)
+  console.warn(`[@10coding/jsx-scoped/postcss] ${message}`)
 }
 
 export function vueScopedPlugin(id = '') {

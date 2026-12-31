@@ -17,7 +17,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { computeScopeAttr } from '@10coding/plugin-jsx-scoped'
+import { computeScopeAttr } from '@10coding/jsx-scoped/babel'
 import { createSSRApp } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { createServer } from 'vite'

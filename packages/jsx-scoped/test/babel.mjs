@@ -1,4 +1,4 @@
-// @10coding/plugin-jsx-scoped 冒烟验证
+// @10coding/jsx-scoped/babel 冒烟验证
 // 用法：pnpm test（= build + node test/verify.mjs）
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -7,7 +7,7 @@ import jsxScopedPlugin, {
   computeScopeAttr,
   generateScopeHash,
   analyzeScopedUsage,
-} from '../dist/index.js'
+} from '../dist/babel.js'
 
 const ROOT = 'E:/proj'
 const FILE = 'E:/proj/src/demo.tsx'

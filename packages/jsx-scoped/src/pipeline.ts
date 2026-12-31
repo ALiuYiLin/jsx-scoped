@@ -8,8 +8,8 @@ import jsxScopedBabelPlugin, {
   generateScopeHash,
   type ScopedInlineStyle,
   type ScopedAttr,
-} from '@10coding/plugin-jsx-scoped'
-import { transformScopedCss } from '@10coding/postcss-jsx-scoped'
+} from './babel/index'
+import { transformScopedCss } from './postcss/index'
 
 import { compileCssToPlain, langFromFilename, type AdditionalData } from './compile'
 import { buildExtractor } from './extract'
@@ -40,7 +40,7 @@ function createScopedState(): ScopedState {
 }
 
 /**
- * @10coding/vite-plugin-jsx-scoped 配置项
+ * @10coding/jsx-scoped Vite 插件配置项
  */
 export interface JsxScopedViteOptions {
   /**
@@ -351,7 +351,7 @@ export class JsxScopedPipeline {
     )
     if (analysis.parseError) {
       const message =
-        `[@10coding/vite-plugin-jsx-scoped] 解析失败,已跳过 scoped 处理: ` +
+        `[@10coding/jsx-scoped] 解析失败,已跳过 scoped 处理: ` +
         `${componentFilePath}\n${analysis.parseError}`
       this.collectWarn(warnings, `parse|${normalizedComponent}`, message)
       this.clearComponentRegistrations(normalizedComponent)
@@ -373,7 +373,7 @@ export class JsxScopedPipeline {
     // 每个组件只允许一个外部 *.scoped.* 文件；内联样式不参与此限制
     if (analysis.externalImports.length > 1) {
       throw new Error(
-        `[@10coding/vite-plugin-jsx-scoped] 构建错误:组件 ${normalizedComponent} 导入了 ` +
+        `[@10coding/jsx-scoped] 构建错误:组件 ${normalizedComponent} 导入了 ` +
           `${analysis.externalImports.length} 个 scoped 样式文件;每个组件只允许导入一个 ` +
           `*.scoped.{css,scss,sass,less} 文件。`,
       )
@@ -396,7 +396,7 @@ export class JsxScopedPipeline {
         this.collectWarn(
           warnings,
           `spec|${normalizedComponent}|${external.specifier}`,
-          `[@10coding/vite-plugin-jsx-scoped] ${detail}(已跳过 scoped 化): ` +
+          `[@10coding/jsx-scoped] ${detail}(已跳过 scoped 化): ` +
             `${normalizedComponent} -> ${external.specifier}`,
         )
         continue
@@ -405,7 +405,7 @@ export class JsxScopedPipeline {
       const previousOwner = this.state.cssOwners.get(cssRealPath)
       if (previousOwner && previousOwner !== normalizedComponent) {
         throw new Error(
-          `[@10coding/vite-plugin-jsx-scoped] 构建错误:scoped 样式文件被多个组件共享。\n` +
+          `[@10coding/jsx-scoped] 构建错误:scoped 样式文件被多个组件共享。\n` +
             `  样式文件: ${cssRealPath}\n` +
             `  已属于组件: ${previousOwner}\n` +
             `  又被组件: ${normalizedComponent} 导入\n` +
@@ -488,7 +488,7 @@ export class JsxScopedPipeline {
     } catch (error) {
       const err = asError(error)
       throw new Error(
-        `[@10coding/vite-plugin-jsx-scoped] 转换失败 ${normalizedComponent}: ${err.message}`,
+        `[@10coding/jsx-scoped] 转换失败 ${normalizedComponent}: ${err.message}`,
       )
     }
   }
@@ -546,7 +546,7 @@ export class JsxScopedPipeline {
       } catch (error) {
         if (isEnoent(error)) {
           throw new Error(
-            `[@10coding/vite-plugin-jsx-scoped] 内联样式 ${rawId} 未命中 transform 登记,` +
+            `[@10coding/jsx-scoped] 内联样式 ${rawId} 未命中 transform 登记,` +
               `且组件文件不存在: ${parsed.componentFilePath}。` +
               `非磁盘来源的调用方请确保先对同一插件实例执行过包含 <style scoped> 的 transform。`,
           )
@@ -558,7 +558,7 @@ export class JsxScopedPipeline {
     }
     if (!style) {
       throw new Error(
-        `[@10coding/vite-plugin-jsx-scoped] 找不到组件 ${parsed.componentFilePath} 的第 ${parsed.index} 个 <style scoped>(内容或顺序已变化?)`,
+        `[@10coding/jsx-scoped] 找不到组件 ${parsed.componentFilePath} 的第 ${parsed.index} 个 <style scoped>(内容或顺序已变化?)`,
       )
     }
     const plain = await compileCssToPlain({

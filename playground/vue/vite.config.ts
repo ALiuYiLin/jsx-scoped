@@ -2,7 +2,7 @@ import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig } from 'vite'
 import vueJsx from '@vitejs/plugin-vue-jsx'
-import jsxScoped from '@10coding/vite-plugin-jsx-scoped'
+import jsxScoped from '@10coding/jsx-scoped'
 
 // 注意顺序：jsxScoped 必须先于 vueJsx()，它要在 JSX 尚未被
 // @vue/babel-plugin-jsx 编译成 createVNode 之前注入 scope 属性、

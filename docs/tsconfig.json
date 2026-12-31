@@ -7,8 +7,8 @@
     "jsx": "react-jsx",
     "jsxImportSource": "react",
     // 全局类型：声明 *.scoped.{css,scss,sass,less} 等命名约定样式模块
-    // （@10coding/vite-plugin-jsx-scoped/client.d.ts，与 playground 配方一致）
-    "types": ["@10coding/vite-plugin-jsx-scoped/client"],
+    // （@10coding/jsx-scoped/client.d.ts，与 playground 配方一致）
+    "types": ["@10coding/jsx-scoped/client"],
     // 让 *.scoped.css 这类"仅副作用"导入真的经过上面的模块声明校验
     "noUncheckedSideEffectImports": true,
     "noEmit": true

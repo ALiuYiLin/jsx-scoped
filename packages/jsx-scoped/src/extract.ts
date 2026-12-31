@@ -1,4 +1,4 @@
-import { SCOPED_STYLE_FILE_RE } from '@10coding/plugin-jsx-scoped'
+import { SCOPED_STYLE_FILE_RE } from './babel/index'
 
 /**
  * Vite 插件内部使用的辅助 Babel 插件：
@@ -65,7 +65,7 @@ export function buildExtractor(
   const types = api.types
 
   return {
-    name: '@10coding/vite-plugin-jsx-scoped:extract',
+    name: '@10coding/jsx-scoped:extract',
     visitor: {
       ImportDeclaration(path: ExtractPathLike) {
         const value = path.node.source?.value
