@@ -2,7 +2,7 @@
   "name": "jsx-scoped",
   "version": "0.1.0",
   "private": true,
-  "description": "Vue-like scoped styles for JSX/TSX (React / Solid / Vue JSX) — monorepo for babel / postcss / vite plugins",
+  "description": "Vue-like scoped styles for JSX/TSX (React / Solid / Vue JSX) — single package with Vite / Babel / PostCSS entries",
   "license": "MIT",
   "packageManager": "pnpm@11.22.0",
   "engines": {
@@ -17,7 +17,7 @@
     "demo:solid": "pnpm --filter @10coding/example-solid dev",
     "demo:vue": "pnpm --filter @10coding/example-vue dev",
     "verify:demo:vue": "pnpm --filter @10coding/example-vue verify",
-    "test": "pnpm --filter @10coding/plugin-jsx-scoped test && pnpm --filter @10coding/postcss-jsx-scoped test",
+    "test": "pnpm --filter @10coding/jsx-scoped test",
     "changeset": "changeset",
     "version:packages": "changeset version",
     "release": "pnpm build && changeset version && changeset publish",
@@ -33,6 +33,6 @@
     "react-dom": "^19.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "@10coding/vite-plugin-jsx-scoped": "^0.6.0"
+    "@10coding/jsx-scoped": "workspace:*"
   }
 }

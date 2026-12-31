@@ -13,10 +13,10 @@
 import { fileURLToPath, URL } from 'node:url'
 
 import vueJsx from '@vitejs/plugin-vue-jsx'
-import jsxScoped from '@10coding/vite-plugin-jsx-scoped'
+import jsxScoped from '@10coding/jsx-scoped'
 
 export default defineConfig({
-  plugins: [jsxScoped({ warnMultiScopedImport: true }), vueJsx()],
+  plugins: [jsxScoped(), vueJsx()],
   // 路径别名照常用：插件会读取这里配置的 resolve.alias 解析 scoped 样式导入
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
@@ -36,7 +36,7 @@ export default defineConfig({
   "compilerOptions": {
     "jsx": "preserve",
     "jsxImportSource": "vue",
-    "types": ["vite/client", "@10coding/vite-plugin-jsx-scoped/client"],
+    "types": ["vite/client", "@10coding/jsx-scoped/client"],
     "noUncheckedSideEffectImports": true,
     "paths": { "@/*": ["./src/*"] }
   }
@@ -44,8 +44,8 @@ export default defineConfig({
 ```
 
 类型上不需要额外声明：Vue 自带的 JSX 类型里 `StyleHTMLAttributes` 本就有
-`scoped`，所以 `<style scoped lang="scss">` 能通过 `tsc --noEmit`；`direct-scoped`
-这类**带连字符**的属性 TS 不做检查，也不会报未知 prop。
+`scoped`，所以 `<style scoped lang="scss">` 能通过 `tsc --noEmit`；默认注入的
+`data-v-*` 也在类型检查之后才由插件写入，不需要在源码里声明。
 
 ### 路径别名导入 scoped 样式
 
@@ -73,10 +73,8 @@ import '@/demo/components/pill.scoped.css'
 | 外部 `*.scoped.less` | `src/demo/components/Card.tsx` | less 嵌套 / 变量 / `fade()` |
 | 外部 `*.scoped.css` | `src/demo/components/Pill.tsx` | 纯 css，**用路径别名 `@/…` 导入**；伪元素规则位置（`.pill-scoped[data-v-x]::after`） |
 | 内联 `<style scoped>` / `lang="scss"` | `src/demo/demo.tsx` | 编译期提取并移除，不渲染真实 `<style>` 节点 |
-| 组件 scoped：`scopedId` 显式绑定 | `src/demo/components/ScopedRoot.tsx` | 与 React / Solid 示例同语义，跨框架写法一致 |
-| 组件 scoped：Vue attrs 透传 | `src/demo/components/AutoScopedRoot.tsx` | `<AutoScopedRoot direct-scoped />`，子组件零改造 |
+| 组件 scoped：默认 `data-v-*` + attrs 透传 | `src/demo/components/ScopedRoot.tsx`、`AutoScopedRoot.tsx` | 父组件默认注入 `data-v-*`，Vue 自动落到子组件单根元素 |
 | 全局样式对照 | `src/styles/global.css` | 不带 scoped 后缀 → 选择器不改写 |
-| 覆盖风险 warning | `demo.tsx` | 同组件 3 个 scoped 资源（外部 1 + 内联 2）复用同一 hash，构建期提示 |
 
 组件侧写法与 React 版几乎一致，只有框架语法差异（`class` 而非 `className`、
 自定义组件用 `defineComponent` 声明 props）：
@@ -104,11 +102,10 @@ export default defineComponent({
 ### 1. attrs 透传让 child-root 继承零成本
 
 Vue 会把子组件**未声明**的 attrs 自动合并到子组件的**唯一根元素**上。于是给组件
-加 `direct-scoped` marker（插件直接注入 `data-v-{父hash}`，而不是 `scopedId`）后，
-子组件什么都不用写就能继承父级 scope：
+标签默认注入 `data-v-{父hash}` 后，子组件什么都不用写就能继承父级 scope：
 
 ```tsx
-<AutoScopedRoot direct-scoped label="attrs 透传，子组件零改造" />
+<AutoScopedRoot label="attrs 透传，子组件零改造" />
 // 子组件根元素最终带上 data-v-{父hash} → 父组件的 .auto-root[data-v-{父hash}] 命中
 ```
 
@@ -126,33 +123,12 @@ export default defineComponent({
 
 - 仅**单根**组件生效；多根 / Fragment / 文本根会触发 Vue 的
   `Extraneous non-props attributes … could not be automatically inherited` 警告；
-- 子组件必须是**有状态组件**（`defineComponent`）**或声明了 `props` 的函数组件**：
-  Vue 对「裸函数组件」只透传 `class` / `style` / 事件监听
-  （runtime-core 的 `getFunctionalFallthrough`），其它 attrs 会被**静默丢弃**
-  —— 也就是说对裸函数组件用 `direct-scoped` 不会生效。
 - 子组件 `inheritAttrs: false` 时同样不生效。
 
-### 2. 未声明的 `scopedId` 不会被丢掉，而是落到子组件根元素上
+如果配置了 `scopedAttr`（例如返回 `['scopedId', hash]`），这些属性同样按普通
+attrs 透传；需要拦截时在子组件里声明并消费对应 prop 即可。
 
-默认 `componentScoped: true` 时，插件给自定义组件注入
-`scopedId="data-v-{父hash}"`。Vue 没有 React 那种「未知 prop 直接忽略」，
-所以**有 props 声明**的子组件会把它透传成根元素上的
-`scopedid="data-v-{父hash}"`（DOM 属性名小写化）：
-
-```html
-<!-- Pill 是 defineComponent，未声明 scopedId → 多出 scopedid 属性（仅噪声，不影响样式命中） -->
-<span class="pill-scoped" data-v-{自己的hash} scopedid="data-v-{父hash}">
-<!-- Card 是裸函数组件 → scopedId 被静默丢弃，DOM 更干净 -->
-<div class="card-scoped card-scoped--primary" data-v-{自己的hash}>
-```
-
-不想要这点噪声，二选一：
-
-- 子组件声明并消费它（本示例 `ScopedRoot`，顺便获得 child-root 继承能力）；
-- 或者 `jsxScoped({ componentScoped: false })` 整体关闭注入，需要继承时改用
-  上面 `direct-scoped` + attrs 透传。
-
-### 3. 无需 `.vue` 插件
+### 2. 无需 `.vue` 插件
 
 示例是**纯 JSX**（没有 SFC），只挂 `@vitejs/plugin-vue-jsx` 即可。若项目里同时有
 `.vue` 文件，按 `[jsxScoped(), vueJsx(), vue()]` 的顺序追加 `@vitejs/plugin-vue`：

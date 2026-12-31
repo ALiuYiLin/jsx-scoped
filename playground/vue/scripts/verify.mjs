@@ -5,11 +5,11 @@
  *   2. 走 dev（浏览器同款）HTTP 请求拉取 *.tsx 与虚拟 css 模块，断言 scoped 选择器。
  *
  * 断言的能力：
- *   - 本文件 JSX DOM 元素被注入 data-v-<hash>（hash = 组件文件绝对路径的 md5 前 8 位）；
+ *   - 本文件 JSX DOM 元素被注入 data-v-<hash>（hash = 相对项目根路径的 sha256 前 8 位）；
  *   - 内联 <style scoped> 被提取移除（不会渲染成真实 <style> 节点）；
  *   - 外部 *.scoped.* 导入被改写到虚拟 css 模块，且选择器追加了 [data-v-<hash>]；
- *   - 组件 scoped：子组件根元素拿到父级 data-v-<hash>
- *     —— ScopedRoot 走显式 scopedId 绑定，AutoScopedRoot 走 Vue attrs 透传。
+ *   - 组件 scoped：子组件根元素默认拿到父级 data-v-<hash>
+ *     —— 插件直接注入 data-v-*，Vue attrs 透传把它落到单根元素上。
  *
  * 运行：pnpm --filter @10coding/example-vue verify
  */
@@ -17,16 +17,16 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { computeScopeAttr } from '@10coding/plugin-jsx-scoped'
+import { computeScopeAttr } from '@10coding/jsx-scoped/babel'
 import { createSSRApp } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { createServer } from 'vite'
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)))
 
-const demoScope = computeScopeAttr(path.join(root, 'src/demo/demo.tsx'))
-const cardScope = computeScopeAttr(path.join(root, 'src/demo/components/Card.tsx'))
-const pillScope = computeScopeAttr(path.join(root, 'src/demo/components/Pill.tsx'))
+const demoScope = computeScopeAttr(path.join(root, 'src/demo/demo.tsx'), root)
+const cardScope = computeScopeAttr(path.join(root, 'src/demo/components/Card.tsx'), root)
+const pillScope = computeScopeAttr(path.join(root, 'src/demo/components/Pill.tsx'), root)
 
 /** 取「带某个 class 的元素」的开标签，避免依赖属性书写顺序 */
 function openingTag(html, tagName, className) {
@@ -69,29 +69,26 @@ try {
   assert.ok(openingTag(html, 'div', 'card-scoped').includes(cardScope), 'Card 用自己的 hash')
   assert.ok(openingTag(html, 'span', 'pill-scoped').includes(pillScope), 'Pill 用自己的 hash')
 
-  // ---- 3) 组件 scoped：子组件声明 scopedId prop 并显式绑到根元素 ----
+  // ---- 3) 组件 scoped：默认注入 data-v-*，Vue attrs 透传到子组件根元素 ----
   assert.ok(
     openingTag(html, 'div', 'scoped-root').includes(demoScope),
-    'scopedId 显式绑定：子组件根元素应带父级 scope 属性',
+    'ScopedRoot 根元素应通过 attrs 透传带父级 scope 属性',
   )
 
-  // ---- 4) 组件 scoped：<AutoScopedRoot direct-scoped> → 注入的属性交给 Vue attrs 透传 ----
+  // ---- 4) 组件 scoped：<AutoScopedRoot /> 同样零改造继承父级 scope ----
   const autoRoot = openingTag(html, 'div', 'auto-root')
-  assert.ok(autoRoot.includes(demoScope), 'direct-scoped：子组件根元素应带父级 scope 属性')
-  assert.ok(!autoRoot.includes('direct-scoped'), 'marker 是编译期指令，不应泄漏到 DOM')
+  assert.ok(autoRoot.includes(demoScope), 'AutoScopedRoot 根元素应带父级 scope 属性')
 
-  // ---- 5) Vue 与 React 的差异：组件未声明的 scopedId 不会被丢弃，而是作为普通 attrs
-  //         透传到子组件根元素（属性名小写化为 scopedid）。注意只对有 props 声明的
-  //         组件成立：Pill 是 defineComponent → 透传；Card 是裸函数组件，Vue 只透传
-  //         class/style/事件（getFunctionalFallthrough），于是静默忽略。
+  // ---- 5) Vue 与 React 的差异：组件未声明的 data-v-* 不会被丢弃，而是作为普通 attrs
+  //         透传到子组件单根元素（defineComponent 与裸函数组件在本版本 Vite / Vue 下均生效）。
   assert.match(
     openingTag(html, 'span', 'pill-scoped'),
-    /scopedid="data-v-[0-9a-f]{8}"/,
-    'Vue 会把未声明的 scopedId 透传为根元素属性（仅噪声，不影响样式命中）',
+    new RegExp(demoScope),
+    'Vue 会把父组件默认注入的 data-v-* 透传给 Pill 根元素',
   )
   assert.ok(
-    !openingTag(html, 'div', 'card-scoped').includes('scopedid'),
-    '裸函数组件（Card）不会透传 scopedId',
+    openingTag(html, 'div', 'card-scoped').includes(demoScope),
+    'Vue 会把父组件默认注入的 data-v-* 透传给 Card 根元素',
   )
 
   // ---- 6) dev（浏览器同款 HTTP）管线：*.scoped.* 导入被改写到虚拟 css 模块 ----
@@ -147,8 +144,8 @@ try {
 
   console.log('[verify] Vue JSX scoped 校验通过')
   console.log(`[verify] demo.tsx → ${demoScope}（外部 scss + 2 个内联 <style scoped>）`)
-  console.log(`[verify] Card.tsx → ${cardScope}（裸函数组件：scopedId 静默忽略）`)
-  console.log(`[verify] Pill.tsx → ${pillScope}（defineComponent：scopedId 透传为属性）`)
+  console.log(`[verify] Card.tsx → ${cardScope}（父级 data-v-* 透传到根元素）`)
+  console.log(`[verify] Pill.tsx → ${pillScope}（defineComponent：父级 data-v-* 透传）`)
 } finally {
   await server.close()
 }

@@ -11,11 +11,10 @@
     "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
-    "@10coding/vite-plugin-jsx-scoped": "workspace:*",
+    "@10coding/jsx-scoped": "workspace:*",
     "vue": "^3.5.13"
   },
   "devDependencies": {
-    "@10coding/plugin-jsx-scoped": "workspace:*",
     "@vitejs/plugin-vue-jsx": "^5.1.6",
     "less": "^4.2.0",
     "sass": "^1.83.0",

@@ -24,8 +24,8 @@ export default function Demo() {
           </p>
         </div>
 
-        {/* 卡片 2/3/4：子组件。父组件会在大写组件标签上注入 scopedId="data-v-<父hash>"，
-            是否使用（绑定到自己的 DOM）由子组件决定 */}
+        {/* 卡片 2/3/4：子组件。父组件默认在大写组件标签上注入 data-v-<父hash>，
+            是否接收并展开到自己的 DOM 由子组件决定 */}
         <ChildCard />
         <InheritCard />
         <GlobalCard />

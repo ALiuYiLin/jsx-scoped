@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import type { StyleLang } from '@10coding/plugin-jsx-scoped'
+import type { StyleLang } from './babel/index'
 
 export type { StyleLang }
 
@@ -51,7 +51,7 @@ function isMissingModuleError(error: unknown): boolean {
 /**
  * 预处理 + 产出普通 CSS（不改动原始 scss/less 源码文件本身）。
  * 原则：scss/sass → sass 编译器；less → less 编译器；css 原样返回。
- * 预处理完成后由调用方交给 @10coding/postcss-jsx-scoped 追加 scope 属性。
+ * 预处理完成后由调用方交给 @10coding/jsx-scoped/postcss 追加 scope 属性。
  */
 export async function compileCssToPlain(options: CompileCssOptions): Promise<string> {
   const { lang, filename } = options
@@ -68,7 +68,7 @@ export async function compileCssToPlain(options: CompileCssOptions): Promise<str
     } catch (error) {
       if (isMissingModuleError(error)) {
         throw new Error(
-          '[@10coding/vite-plugin-jsx-scoped] 编译 .scss/.sass 需要安装 sass：pnpm add -D sass',
+          '[@10coding/jsx-scoped] 编译 .scss/.sass 需要安装 sass：pnpm add -D sass',
         )
       }
       throw error
@@ -100,7 +100,7 @@ export async function compileCssToPlain(options: CompileCssOptions): Promise<str
   } catch (error) {
     if (isMissingModuleError(error)) {
       throw new Error(
-        '[@10coding/vite-plugin-jsx-scoped] 编译 .less 需要安装 less：pnpm add -D less',
+        '[@10coding/jsx-scoped] 编译 .less 需要安装 less：pnpm add -D less',
       )
     }
     throw error

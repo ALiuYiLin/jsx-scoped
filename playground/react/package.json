@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@10coding/vite-plugin-jsx-scoped": "workspace:*",
+    "@10coding/jsx-scoped": "workspace:*",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

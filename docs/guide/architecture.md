@@ -10,23 +10,27 @@ description: jsx-scoped 工作原理 —— 双链路只在 hash 对齐、hash �
 ```
 JSX 侧(transform)                         CSS 侧(虚拟模块 load)
 ─────────────────────                    ──────────────────────────
-组件文件路径 ──md5→ data-v-{hash}        *.scoped.scss / <style scoped>
+相对 root 的路径 ──sha256→ data-v-{hash}  *.scoped.scss / <style scoped>
         │                                       │ 读源码 / 取登记内容
         │  Babel 注入：                        ▼
         │   DOM 元素 → data-v-{hash}=""   sass / less 先编译成普通 CSS
-        │   组件标签 → scopedId=…         postcss-jsx-scoped 追加
-        │   (或 direct-scoped → data-v)   [data-v-{hash}]
+        │   组件标签 → data-v-{hash}=""   postcss-jsx-scoped 追加
+        │   (可用 scopedAttr 换成别的)   [data-v-{hash}]
         ▼                                       ▼
     带上属性的 JSX ==================== 带 [data-v-{hash}] 的选择器
                           ↑ 同一把 hash，两处互不耦合
 ```
 
-- **种子 = 组件文件绝对路径**（不是样式文件路径）：同一组件的全部 scoped 资源共用
-  一把；不同文件路径 → 不同 hash → 互不泄漏。md 页面场景则是页面 md 文件路径。
-- **JSX 侧**（`@10coding/plugin-jsx-scoped`）：命中 `.scoped.(css|scss|sass|less)`
-  导入或 `<style scoped>` 即开启，由 Babel 完成「注入属性 + 提取样式」。
-- **CSS 侧**（`@10coding/postcss-jsx-scoped`）：样式被改写为**虚拟 `.css` 模块**
-  的 import，由 vite 插件 `load` 时处理（见下）。
+- **种子 = 相对项目根目录的组件文件路径**（Vue 官方 filepath 模式）：
+  `sha256(normalize(path.relative(root, componentFilePath))).slice(0, 8)`。
+  同一组件的全部 scoped 资源共用一把；不同文件路径 → 不同 hash → 互不泄漏。
+  md 页面场景则是页面 md 文件路径。
+- **JSX 侧**（`@10coding/jsx-scoped/babel` + 默认入口的 extractor）：命中
+  `.scoped.(css|scss|sass|less)` 导入或 `<style scoped>` 即开启，Babel 负责注入属性，
+  extractor 负责改写导入、提取内联样式。
+- **CSS 侧**（`@10coding/jsx-scoped/postcss`）：选择器规则内置自 Vue 3.5.43
+  scoped PostCSS 插件；样式被改写为**虚拟 `.css` 模块**的 import，由 vite 插件
+  `load` 时处理（见下）。
 
 ## 虚拟 css 模块的 load 流程
 
@@ -44,13 +48,14 @@ CSS 处理而不二次预处理。
 
 ## 为什么框架无关
 
-属性注入是 **JSX AST 层面**的：DOM 元素加属性、大写组件加 `scopedId`、样式导入
-改写为虚拟模块，全程不绑定某个框架运行时。因此 React / Solid / Vue JSX / 任意 JSX
+属性注入是 **JSX AST 层面**的：DOM 元素与自定义组件默认都加 `data-v-{hash}`，
+可用 `scopedAttr` 回调替换组件上的属性对；样式导入改写为虚拟模块，全程不绑定某个
+框架运行时。因此 React / Solid / Vue JSX / 任意 JSX
 方言、以及 md 生成的 TSX（`componentFilePath` 传 md 路径）都通用——仓库
 `playground/solid` 与 `playground/vue` 即用于验证该性质。
 
 > Vue JSX 侧还有一个由框架语义带来的额外收益：Vue 会把组件未声明的 attrs 透传到
-> 子组件单根元素，所以 `<Child direct-scoped />` 注入的 `data-v-{hash}` 能自动落到
+> 子组件单根元素，所以 `<Child />` 默认注入的 `data-v-{hash}` 能自动落到
 > 子组件根元素上，实现零改造的 child-root 继承（限制与实测见
 > `playground/vue/README.md`）。
 
@@ -61,22 +66,32 @@ CSS 处理而不二次预处理。
 按 `cssRealPath → 归属组件` 登记并校验，发现第二个主人直接抛**构建错误**；
 同一组件反复 transform（HMR）不误报。
 
-## HMR 与会话状态（registry）
+**一个组件也只能导入一个外部 scoped 文件。** 多出的外部导入会在 transform 阶段
+直接抛错，避免同一组件挂多份外部样式时出现难以推理的覆盖顺序；内联
+`<style scoped>` 不计入这个限制。
 
-- 组件 / scoped 样式文件变更 → 按登记映射失效对应虚拟模块，dev 下样式随热更刷新；
-- 内联登记、归属校验、HMR 失效映射、提示去重统一存放在 `JsxScopedRegistry`；
-- 多实例默认共享**进程级单例**（跨插件上下文协作，如“编译管线 A 登记、站点插件 B
-  load”）；可用 `registry` 显式共享或 `isolated: true` 隔离（优先级：
-  `registry` > `isolated` > 默认单例）；
-- registry 提供 `reset()` / `dispose()`：会话结束（dev server close / 单次 build /
-  测试 teardown）清空状态，避免长驻进程里文件归属残留导致的误报与累积。
-  Vite 插件会在 dev server `close` 与单次 build 后自动 dispose 其自建 registry；
-  显式传入 `registry` 时生命周期归调用方。
+## HMR 与插件内部状态
+
+- 组件 / scoped 样式文件变更 → 失效对应虚拟模块，dev 下样式随热更刷新；
+- 内联样式登记、文件归属校验、HMR 失效映射、提示去重都由 Vite 插件实例内部维护，
+  不对外暴露 registry / pipeline；
+- 需要脱离 Vite 自行编排时，直接组合 `/babel` 与 `/postcss` 入口，而不是调用 Vite 插件
+  的内部实现。
 
 ## CSS 追加规则细节
 
-- 规则选择器末尾追加属性（逗号列表逐段追加）；
-- **伪元素保持在属性之后**：`.btn::before` → `.btn[data-v-x]::before`
-  （旧式单冒号伪元素同规则处理）；
-- `@keyframes` 帧选择器（`from`/`to`/百分比）、`@page` **不追加**；`@import` 保留；
-- 选择器已含同一属性时跳过 → 幂等、可安全重复处理。
+规则直接内置自 Vue 3.5.43 `@vue/compiler-sfc` 的 scoped PostCSS 插件，行为与
+Vue SFC `<style scoped>` 一致，包括：
+
+- 普通选择器、逗号列表、伪类 / 伪元素；
+- `:is()` / `:where()` / `:not()` / `:has()` 的递归处理；
+- `:deep()` / `::v-deep()`、`:global()` / `::v-global()`、`:slotted()` /
+  `::v-slotted()`，以及 `>>>`、`/deep/` 旧写法的兼容（会输出弃用告警）；
+- 通配符 `*`、原生 CSS nesting、`@keyframes` 改名与 `animation` 引用同步；
+- `@media` / `@supports` / `@layer` / `@container` 内规则正常处理，
+  `@keyframes` 帧选择器与 `@page` 不追加属性；
+- 与 Vue 一样只应处理一次，不保证重复执行幂等。
+
+`:slotted()` 目前只有 CSS 侧对齐 Vue（生成 `[data-v-x-s]`），JSX 侧尚未注入
+对应 DOM 属性；完整规则见
+[包 README](https://github.com/ALiuYiLin/jsx-scoped/blob/master/packages/jsx-scoped/README.md#css-规则)。

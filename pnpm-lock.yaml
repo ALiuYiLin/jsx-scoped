@@ -8,12 +8,12 @@ importers:
 
   .:
     devDependencies:
-      '@10coding/vite-plugin-jsx-scoped':
-        specifier: ^0.5.0
-        version: 0.5.0(less@4.9.1)(sass@1.103.1)(vite@6.4.3(@types/node@22.20.1)(less@4.9.1)(lightningcss@1.33.0)(sass@1.103.1)(yaml@2.9.0))
+      '@10coding/jsx-scoped':
+        specifier: workspace:*
+        version: link:packages/jsx-scoped
       '@10coding/vitepress-react':
         specifier: ^2.0.0-alpha.22
-        version: 2.0.0-alpha.22(@types/node@22.20.1)(esbuild@0.27.7)(less@4.9.1)(postcss@8.5.27)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(sass@1.103.1)(yaml@2.9.0)
+        version: 2.0.0-alpha.22(@types/node@22.20.1)(esbuild@0.27.7)(less@4.9.1)(postcss@8.5.28)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(sass@1.103.1)(yaml@2.9.0)
       '@changesets/cli':
         specifier: ^3.0.1
         version: 3.0.1
@@ -30,55 +30,20 @@ importers:
         specifier: ^19.0.0
         version: 19.2.8(react@19.2.8)
 
-  packages/babel:
+  packages/jsx-scoped:
     dependencies:
+      '@babel/core':
+        specifier: ^7.26.0
+        version: 7.29.7
       '@babel/parser':
         specifier: ^7.26.0
         version: 7.29.8
-    devDependencies:
-      '@babel/core':
-        specifier: ^7.26.0
-        version: 7.29.7
-      '@types/node':
-        specifier: ^22.10.0
-        version: 22.20.1
-      tsup:
-        specifier: ^8.3.5
-        version: 8.5.1(postcss@8.5.27)(typescript@5.9.3)(yaml@2.9.0)
-      typescript:
-        specifier: ^5.7.2
-        version: 5.9.3
-
-  packages/postcss:
-    dependencies:
       postcss:
         specifier: ^8.5.1
-        version: 8.5.27
+        version: 8.5.28
       postcss-selector-parser:
         specifier: ^7.1.6
         version: 7.1.6
-    devDependencies:
-      '@types/node':
-        specifier: ^22.10.0
-        version: 22.20.1
-      tsup:
-        specifier: ^8.3.5
-        version: 8.5.1(postcss@8.5.27)(typescript@5.9.3)(yaml@2.9.0)
-      typescript:
-        specifier: ^5.7.2
-        version: 5.9.3
-
-  packages/vite:
-    dependencies:
-      '@10coding/plugin-jsx-scoped':
-        specifier: workspace:*
-        version: link:../babel
-      '@10coding/postcss-jsx-scoped':
-        specifier: workspace:*
-        version: link:../postcss
-      '@babel/core':
-        specifier: ^7.26.0
-        version: 7.29.7
     devDependencies:
       '@types/babel__core':
         specifier: ^7.20.5
@@ -97,7 +62,7 @@ importers:
         version: 1.103.1
       tsup:
         specifier: ^8.3.5
-        version: 8.5.1(postcss@8.5.27)(typescript@5.9.3)(yaml@2.9.0)
+        version: 8.5.1(postcss@8.5.28)(typescript@5.9.3)(yaml@2.9.0)
       typescript:
         specifier: ^5.7.2
         version: 5.9.3
@@ -107,9 +72,9 @@ importers:
 
   playground/react:
     dependencies:
-      '@10coding/vite-plugin-jsx-scoped':
+      '@10coding/jsx-scoped':
         specifier: workspace:*
-        version: link:../../packages/vite
+        version: link:../../packages/jsx-scoped
       react:
         specifier: ^19.0.0
         version: 19.2.8
@@ -141,9 +106,9 @@ importers:
 
   playground/solid:
     dependencies:
-      '@10coding/vite-plugin-jsx-scoped':
+      '@10coding/jsx-scoped':
         specifier: workspace:*
-        version: link:../../packages/vite
+        version: link:../../packages/jsx-scoped
       solid-js:
         specifier: ^1.9.0
         version: 1.9.15
@@ -163,16 +128,13 @@ importers:
 
   playground/vue:
     dependencies:
-      '@10coding/vite-plugin-jsx-scoped':
+      '@10coding/jsx-scoped':
         specifier: workspace:*
-        version: link:../../packages/vite
+        version: link:../../packages/jsx-scoped
       vue:
         specifier: ^3.5.13
         version: 3.5.43(typescript@5.9.3)
     devDependencies:
-      '@10coding/plugin-jsx-scoped':
-        specifier: workspace:*
-        version: link:../../packages/babel
       '@vitejs/plugin-vue-jsx':
         specifier: ^5.1.6
         version: 5.1.6(vite@8.2.2(@types/node@22.20.1)(esbuild@0.27.7)(less@4.9.1)(sass@1.103.1)(yaml@2.9.0))(vue@3.5.43(typescript@5.9.3))
@@ -206,19 +168,6 @@ packages:
 
   '@10coding/vite-plugin-jsx-scoped@0.4.1':
     resolution: {integrity: sha512-cvpPqleT6xTXubqC3llLEeDTQo871KCcbu/ASEGDRsOZRayOdB6ORLCQKYqCqZiJ/9L1GJIr5bEauwT9Jc77Cw==}
-    engines: {node: '>=18'}
-    peerDependencies:
-      less: '*'
-      sass: '*'
-      vite: ^5.0.0 || ^6.0.0 || ^7.0.0
-    peerDependenciesMeta:
-      less:
-        optional: true
-      sass:
-        optional: true
-
-  '@10coding/vite-plugin-jsx-scoped@0.5.0':
-    resolution: {integrity: sha512-4HrFr15WKFNqTO5ep2qlM1X1Rh82JIi7VuvRr/bmuEtjVKzrxJzlQM8xg013QKr6pIPAOpyT8s+ew+W9ENxHLA==}
     engines: {node: '>=18'}
     peerDependencies:
       less: '*'
@@ -779,8 +728,8 @@ packages:
   '@jridgewell/remapping@2.3.5':
     resolution: {integrity: sha512-LI9u/+laYG4Ds1TDKSJW2YPrIlcVYOwi2fUC6xB43lueCjgxV4lffOCZCtYFiH6TNOX+tQKXx97T4IKHbhyHEQ==}
 
-  '@jridgewell/resolve-uri@3.1.2':
-    resolution: {integrity: sha512-bRISgCIjP20/tbWSPWMEi54QVPRZExkuD9lJL+UIxUKtwVJA8wW1Trb1jMs1RFXo1CBTNZ/5hpC9QvmKWdopKw==}
+  '@jridgewell/resolve-uri@3.1.3':
+    resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
     engines: {node: '>=6.0.0'}
 
   '@jridgewell/sourcemap-codec@1.6.0':
@@ -1175,8 +1124,8 @@ packages:
   '@types/babel__core@7.20.5':
     resolution: {integrity: sha512-qoQprZvz5wQFJwMDqeseRXWv3rqMvhgpbXFfVyWhbx9X47POIA6i/+dXefEmZKoAgOaTdaIgNSMqMIU61yRyzA==}
 
-  '@types/babel__generator@7.27.0':
-    resolution: {integrity: sha512-ufFd2Xi92OAVPYsy+P4n7/U7e68fex0+Ee8gSG9KX7eo084CWiQ4sdxktvdl0bOPupXtVJPY19zk6EwWqUQ8lg==}
+  '@types/babel__generator@7.27.1':
+    resolution: {integrity: sha512-KQmpJ5FrfariHVkTg8oN3AGmEaJLXXLLHain6TMy2Y6P+Lak/Kjro0TZUsclHnNYxZVr9d96aPVJ4dj6nTQh2g==}
 
   '@types/babel__template@7.4.4':
     resolution: {integrity: sha512-h/NUaSyG5EyxBIp8YRxo4RMe2/qQgvyowRwVMzhYhBCONbW8PUsg4lkFMrhgZhUe5z3L3MiLDuvyJ/CaPa2A8A==}
@@ -1493,8 +1442,8 @@ packages:
     resolution: {integrity: sha512-zPGsiS+dWoTZtZ4AtpA9Y+BdSFSNWvnouNlWNoUFyAM6xHOHmdCvqO3k8AIbdamCOv4gUFUVNPf6rJFfc4UiJw==}
     hasBin: true
 
-  iconv-lite@0.4.24:
-    resolution: {integrity: sha512-v3MXnZAcvnywkTUEZomIActle7RXXeedOR31wwl7VlyoXO4Qi9arvSenNQWne1TcRwhCL1HwLI21bEqdpj8/rA==}
+  iconv-lite@0.4.25:
+    resolution: {integrity: sha512-bI+u9Za6N0gnK0qZj9thpIsrz2lI9Ts6118KzCH38OJcJxxdodByB1J/WaVVN6+4uENWCPBFGeXAUu3fKXWnhA==}
     engines: {node: '>=0.10.0'}
 
   iconv-lite@0.6.3:
@@ -1624,8 +1573,8 @@ packages:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
     engines: {node: '>= 12.0.0'}
 
-  lilconfig@3.1.3:
-    resolution: {integrity: sha512-/vlFKAoH5Cgt3Ie+JLhRbwOsCQePABiU3tJ1egGvyQ+33R/vcwM2Zl2QR/LzjsBeItPt3oSVXapn+m4nQDvpzw==}
+  lilconfig@3.1.5:
+    resolution: {integrity: sha512-aRAOI9Ia43ygL4o1EOmC/sc/0OFxrm7qcQngiIyWaqVnSnz932ybJ07zyCcgMNGSDP8Yxaf88Xj1zHEXmvQ4SA==}
     engines: {node: '>=14'}
 
   lines-and-columns@1.2.4:
@@ -1698,8 +1647,8 @@ packages:
     engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}
     hasBin: true
 
-  needle@2.9.1:
-    resolution: {integrity: sha512-6R9fqJ5Zcmf+uYaFgdIHmLwNldn5HbK8L5ybn7Uz+ylX/rnOsSp1AHcvQSrCaFN+qNM1wpymHqD7mVasEOlHGQ==}
+  needle@2.9.3:
+    resolution: {integrity: sha512-86RCGDILUEcMrvmvb1sR/eJjO8UdUxtCjP47vXca67FthVOw+wBUfFC2SCu4nyVBkKVO4sc9KaMEGp/4Yzvpsw==}
     engines: {node: '>= 4.4.x'}
     hasBin: true
 
@@ -1774,10 +1723,6 @@ packages:
     resolution: {integrity: sha512-7qASPzhKF2l2KLboRZux8CCTRMdGiV08vWmyKzPz22qZ7ZjQBOeY7rNzNoCLSUiftJ7HUq0GERHmxw/t0dCdMw==}
     engines: {node: '>=4'}
 
-  postcss@8.5.27:
-    resolution: {integrity: sha512-79Iho8QeYyooJ8e9lCRyTVlyTAkS/kXBYKff6TMzS3kEWGQ8Ds5UEtXpGrSUDLUWok6QTvxeYy0GO8fopHnaSA==}
-    engines: {node: ^10 || ^12 || >=14}
-
   postcss@8.5.28:
     resolution: {integrity: sha512-RRuzqDtt5Y9h3quz5hWhK+TPnsmVs6WwSU6LkJMeY4HstUEDuYTG8UJSdawMRzmzAtV+KEoG8N3Qg2qLy5vM/A==}
     engines: {node: ^10 || ^12 || >=14}
@@ -1850,8 +1795,8 @@ packages:
   scheduler@0.27.0:
     resolution: {integrity: sha512-eNv+WrVbKu1f3vbYJT/xtiF5syA5HPIMtf9IgY/nKg0sWqzAUEvqY/xm7OcZc/qafLx/iO9FgOmeSAp4v5ti/Q==}
 
-  semver@6.3.1:
-    resolution: {integrity: sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==}
+  semver@6.3.2:
+    resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
     hasBin: true
 
   semver@7.8.5:
@@ -1888,9 +1833,9 @@ packages:
     peerDependencies:
       solid-js: ^1.3
 
-  source-map-js@1.2.1:
-    resolution: {integrity: sha512-UXWMKhLOwVKb728IUtQPXxfYU+usdybtUrK/8uGE8CQMvrhOpwvzDBwj0QhSL7MQc7vIsISBG8VQ8+IDQxpfQA==}
-    engines: {node: '>=0.10.0'}
+  source-map-js@1.3.0:
+    resolution: {integrity: sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q==}
+    engines: {node: '>=6.0.0'}
 
   source-map@0.6.1:
     resolution: {integrity: sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g==}
@@ -2150,19 +2095,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@10coding/vite-plugin-jsx-scoped@0.5.0(less@4.9.1)(sass@1.103.1)(vite@6.4.3(@types/node@22.20.1)(less@4.9.1)(lightningcss@1.33.0)(sass@1.103.1)(yaml@2.9.0))':
-    dependencies:
-      '@10coding/plugin-jsx-scoped': 0.2.0(@babel/core@7.29.7)
-      '@10coding/postcss-jsx-scoped': 0.2.0
-      '@babel/core': 7.29.7
-      vite: 6.4.3(@types/node@22.20.1)(less@4.9.1)(lightningcss@1.33.0)(sass@1.103.1)(yaml@2.9.0)
-    optionalDependencies:
-      less: 4.9.1
-      sass: 1.103.1
-    transitivePeerDependencies:
-      - supports-color
-
-  '@10coding/vitepress-react@2.0.0-alpha.22(@types/node@22.20.1)(esbuild@0.27.7)(less@4.9.1)(postcss@8.5.27)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(sass@1.103.1)(yaml@2.9.0)':
+  '@10coding/vitepress-react@2.0.0-alpha.22(@types/node@22.20.1)(esbuild@0.27.7)(less@4.9.1)(postcss@8.5.28)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(sass@1.103.1)(yaml@2.9.0)':
     dependencies:
       '@10coding/vite-plugin-jsx-scoped': 0.4.1(less@4.9.1)(sass@1.103.1)(vite@8.2.2(@types/node@22.20.1)(esbuild@0.27.7)(less@4.9.1)(sass@1.103.1)(yaml@2.9.0))
       '@docsearch/css': 4.7.0
@@ -2179,7 +2112,7 @@ snapshots:
       shiki: 4.4.3
       vite: 8.2.2(@types/node@22.20.1)(esbuild@0.27.7)(less@4.9.1)(sass@1.103.1)(yaml@2.9.0)
     optionalDependencies:
-      postcss: 8.5.27
+      postcss: 8.5.28
     transitivePeerDependencies:
       - '@types/node'
       - '@vitejs/devtools'
@@ -2219,7 +2152,7 @@ snapshots:
       debug: 4.4.3
       gensync: 1.0.0-beta.2
       json5: 2.2.3
-      semver: 6.3.1
+      semver: 6.3.2
     transitivePeerDependencies:
       - supports-color
 
@@ -2241,7 +2174,7 @@ snapshots:
       '@babel/helper-validator-option': 7.29.7
       browserslist: 4.28.8
       lru-cache: 5.1.1
-      semver: 6.3.1
+      semver: 6.3.2
 
   '@babel/helper-create-class-features-plugin@7.29.7(@babel/core@7.29.7)':
     dependencies:
@@ -2252,7 +2185,7 @@ snapshots:
       '@babel/helper-replace-supers': 7.29.7(@babel/core@7.29.7)
       '@babel/helper-skip-transparent-expression-wrappers': 7.29.7
       '@babel/traverse': 7.29.8
-      semver: 6.3.1
+      semver: 6.3.2
     transitivePeerDependencies:
       - supports-color
 
@@ -2670,13 +2603,13 @@ snapshots:
       '@jridgewell/gen-mapping': 0.3.13
       '@jridgewell/trace-mapping': 0.3.31
 
-  '@jridgewell/resolve-uri@3.1.2': {}
+  '@jridgewell/resolve-uri@3.1.3': {}
 
   '@jridgewell/sourcemap-codec@1.6.0': {}
 
   '@jridgewell/trace-mapping@0.3.31':
     dependencies:
-      '@jridgewell/resolve-uri': 3.1.2
+      '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
   '@manypkg/find-root@3.1.0':
@@ -2931,11 +2864,11 @@ snapshots:
     dependencies:
       '@babel/parser': 7.29.8
       '@babel/types': 7.29.8
-      '@types/babel__generator': 7.27.0
+      '@types/babel__generator': 7.27.1
       '@types/babel__template': 7.4.4
       '@types/babel__traverse': 7.28.0
 
-  '@types/babel__generator@7.27.0':
+  '@types/babel__generator@7.27.1':
     dependencies:
       '@babel/types': 7.29.8
 
@@ -3044,7 +2977,7 @@ snapshots:
       '@vue/shared': 3.5.43
       entities: 7.0.1
       estree-walker: 2.0.2
-      source-map-js: 1.2.1
+      source-map-js: 1.3.0
 
   '@vue/compiler-dom@3.5.43':
     dependencies:
@@ -3061,7 +2994,7 @@ snapshots:
       estree-walker: 2.0.2
       magic-string: 0.30.21
       postcss: 8.5.28
-      source-map-js: 1.2.1
+      source-map-js: 1.3.0
 
   '@vue/compiler-ssr@3.5.43':
     dependencies:
@@ -3316,7 +3249,7 @@ snapshots:
 
   human-id@4.2.1: {}
 
-  iconv-lite@0.4.24:
+  iconv-lite@0.4.25:
     dependencies:
       safer-buffer: 2.1.2
     optional: true
@@ -3421,7 +3354,7 @@ snapshots:
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
 
-  lilconfig@3.1.3: {}
+  lilconfig@3.1.5: {}
 
   lines-and-columns@1.2.4: {}
 
@@ -3501,10 +3434,10 @@ snapshots:
 
   nanoid@3.3.18: {}
 
-  needle@2.9.1:
+  needle@2.9.3:
     dependencies:
       debug: 3.2.7
-      iconv-lite: 0.4.24
+      iconv-lite: 0.4.25
       sax: 1.6.1
     transitivePeerDependencies:
       - supports-color
@@ -3553,11 +3486,11 @@ snapshots:
       mlly: 1.8.2
       pathe: 2.0.3
 
-  postcss-load-config@6.0.1(postcss@8.5.27)(yaml@2.9.0):
+  postcss-load-config@6.0.1(postcss@8.5.28)(yaml@2.9.0):
     dependencies:
-      lilconfig: 3.1.3
+      lilconfig: 3.1.5
     optionalDependencies:
-      postcss: 8.5.27
+      postcss: 8.5.28
       yaml: 2.9.0
 
   postcss-selector-parser@7.1.6:
@@ -3565,22 +3498,16 @@ snapshots:
       cssesc: 3.0.0
       util-deprecate: 1.0.2
 
-  postcss@8.5.27:
-    dependencies:
-      nanoid: 3.3.18
-      picocolors: 1.1.1
-      source-map-js: 1.2.1
-
   postcss@8.5.28:
     dependencies:
       nanoid: 3.3.18
       picocolors: 1.1.1
-      source-map-js: 1.2.1
+      source-map-js: 1.3.0
 
   probe-image-size@7.4.0:
     dependencies:
       lodash.merge: 4.6.2
-      needle: 2.9.1
+      needle: 2.9.3
       stream-parser: 0.3.1
     transitivePeerDependencies:
       - supports-color
@@ -3676,7 +3603,7 @@ snapshots:
     dependencies:
       chokidar: 5.0.0
       immutable: 5.1.9
-      source-map-js: 1.2.1
+      source-map-js: 1.3.0
     optionalDependencies:
       '@parcel/watcher': 2.6.0
 
@@ -3685,7 +3612,7 @@ snapshots:
 
   scheduler@0.27.0: {}
 
-  semver@6.3.1: {}
+  semver@6.3.2: {}
 
   semver@7.8.5: {}
 
@@ -3725,7 +3652,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  source-map-js@1.2.1: {}
+  source-map-js@1.3.0: {}
 
   source-map@0.6.1:
     optional: true
@@ -3781,7 +3708,7 @@ snapshots:
 
   ts-interface-checker@0.1.13: {}
 
-  tsup@8.5.1(postcss@8.5.27)(typescript@5.9.3)(yaml@2.9.0):
+  tsup@8.5.1(postcss@8.5.28)(typescript@5.9.3)(yaml@2.9.0):
     dependencies:
       bundle-require: 5.1.0(esbuild@0.27.7)
       cac: 6.7.14
@@ -3792,7 +3719,7 @@ snapshots:
       fix-dts-default-cjs-exports: 1.0.1
       joycon: 3.1.1
       picocolors: 1.1.1
-      postcss-load-config: 6.0.1(postcss@8.5.27)(yaml@2.9.0)
+      postcss-load-config: 6.0.1(postcss@8.5.28)(yaml@2.9.0)
       resolve-from: 5.0.0
       rollup: 4.63.1
       source-map: 0.7.6
@@ -3801,7 +3728,7 @@ snapshots:
       tinyglobby: 0.2.17
       tree-kill: 1.2.2
     optionalDependencies:
-      postcss: 8.5.27
+      postcss: 8.5.28
       typescript: 5.9.3
     transitivePeerDependencies:
       - jiti

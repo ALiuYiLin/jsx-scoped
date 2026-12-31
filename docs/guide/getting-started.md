@@ -6,22 +6,25 @@ description: 安装与接入 jsx-scoped —— vite 插件顺序、tsconfig 类�
 # 快速开始
 
 jsx-scoped 给 **JSX/TSX（React 等）** 提供 Vue-like 的组件级样式隔离：把组件文件
-绝对路径哈希成 `data-v-{hash}`，JSX 元素自动带上该属性，`*.scoped.*` / 内联
+相对项目根目录的路径按 Vue 官方 filepath 模式做 SHA-256、取前 8 位得到
+`data-v-{hash}`，JSX 元素自动带上该属性，`*.scoped.*` / 内联
 `<style scoped>` 编译后选择器追加 `[data-v-{hash}]`，规则只命中本组件 DOM。
 
-仓库内三个 npm 包分层协作：
+所有能力都在一个 npm 包中，通过入口区分：
 
-| 包 | 职责 |
+| 入口 | 职责 |
 | --- | --- |
-| `@10coding/plugin-jsx-scoped` | JSX 侧：分析 + hash 工具 + Babel 注入插件 |
-| `@10coding/postcss-jsx-scoped` | CSS 侧：选择器追加 `[data-v-{hash}]` |
-| `@10coding/vite-plugin-jsx-scoped` | 编排：transform / 虚拟 css 模块 / 预处理器 / HMR / 可编程 `JsxScopedPipeline` |
+| `@10coding/jsx-scoped` | Vite 插件（默认入口）：transform / 虚拟 css 模块 / 预处理器 / HMR |
+| `@10coding/jsx-scoped/babel` | Babel 插件 + hash 工具（自行编排时使用） |
+| `@10coding/jsx-scoped/postcss` | PostCSS 插件 + `transformScopedCss`（自行编排时使用） |
+| `@10coding/jsx-scoped/client` | `*.scoped.*` 的 TS 类型声明 |
 
 特性速览：
 
-- 自动注入：DOM 元素 → `data-v-{hash}=""`；自定义组件 → `scopedId`（child-root 继承）
-- `direct-scoped`：变量当原生标签的大写组件按 DOM 处理
-- 外部 `*.scoped.{css,scss,sass,less}` 与内联 `<style scoped>` 双写，同组件共享一把 hash
+- 默认注入：DOM 元素与自定义组件都得到 `data-v-{hash}=""`；组件上可用 `scopedAttr` 回调替换属性对
+- `direct-scoped`：配置了 `scopedAttr` 后，可在单个标签上强制按默认 DOM 方式注入
+- 外部 `*.scoped.{css,scss,sass,less}` 与内联 `<style scoped>` 可共存，同组件共享一把 hash
+- 每个组件只允许导入一个外部 scoped 文件，多出的直接报错；内联数量不限
 - 同一 `*.scoped.*` 被两个组件导入 → 构建报错（私有资源）
 - scss/sass/less 先编译成普通 CSS 再追加属性，绝不改写源文件
 - 虚拟 css 模块交给 Vite 原生管线：dev 注入 + HMR + build 产物
@@ -29,11 +32,10 @@ jsx-scoped 给 **JSX/TSX（React 等）** 提供 Vue-like 的组件级样式隔�
 ## 安装
 
 ```bash
-pnpm add -D @10coding/vite-plugin-jsx-scoped
+pnpm add -D @10coding/jsx-scoped
 ```
 
-依赖会自动带上 babel / postcss 两包；单独使用它们亦可按需安装
-（见 [API 参考](/reference/api)）。
+Babel / PostCSS 入口已包含在同一包中，无需单独安装（见 [API 参考](/reference/api)）。
 
 > **Vite 版本**：支持 Vite 5 / 6 / 7 / 8。Vite 8 的 Rolldown 内核已实测
 > （dev 注入 + HMR + 生产构建 + `resolve.alias` 与 Vite 6 行为一致）；
@@ -48,7 +50,7 @@ pnpm add -D @10coding/vite-plugin-jsx-scoped
 // JSX 编译插件之前
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import jsxScoped from '@10coding/vite-plugin-jsx-scoped'
+import jsxScoped from '@10coding/jsx-scoped'
 
 export default defineConfig({
   plugins: [jsxScoped(), react()]
@@ -68,7 +70,7 @@ Vue JSX（Vue 3 + `@vitejs/plugin-vue-jsx`）同样适用，只是插件顺序�
 // tsconfig.json
 {
   "compilerOptions": {
-    "types": ["vite/client", "@10coding/vite-plugin-jsx-scoped/client"]
+    "types": ["vite/client", "@10coding/jsx-scoped/client"]
   }
 }
 ```

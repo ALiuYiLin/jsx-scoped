@@ -19,13 +19,10 @@ export default function Demo() {
       <div class="demo__row">
         <Card />
         <Pill label="plain .css scoped" />
-        {/* 组件 scoped：<ScopedRoot> 会被注入 scopedId="data-v-<hash>"，
-            子组件声明该 prop 后把它绑到根元素，父组件 scoped 样式才能命中它 */}
-        <ScopedRoot label="scopedId 显式绑定到根元素" />
-        {/* Vue 专有玩法：<AutoScopedRoot direct-scoped> 由插件直接注入
-            data-v-<hash>，Vue 的 attrs 透传（fallthrough）会自动把它落到
-            子组件单根元素上 —— 子组件零改造即继承父级 scope */}
-        <AutoScopedRoot direct-scoped label="attrs 透传，子组件零改造" />
+        {/* 自定义组件标签默认注入 data-v-<父hash>；Vue 的 attrs 透传会把它
+            合并到子组件单根元素上，子组件零改造即继承父级 scope */}
+        <ScopedRoot label="attrs 透传，根元素继承父级 data-v" />
+        <AutoScopedRoot label="attrs 透传，子组件零改造" />
       </div>
 
       <div class="demo__footer">

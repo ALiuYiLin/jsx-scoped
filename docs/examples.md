@@ -1,6 +1,6 @@
 ---
 title: 示例：同名 .card 的 scoped 隔离
-description: 以 docs/demo 的四张同名 .card 卡片为例，演示组件级 scoped：父组件样式、子组件自带 scoped、手动继承父 scopedId、全局样式
+description: 以 docs/demo 的四张同名 .card 卡片为例，演示组件级 scoped：父组件样式、子组件自带 scoped、手动展开父 data-v、全局样式
 ---
 
 # 示例：同名类的 scoped 隔离
@@ -12,7 +12,7 @@ description: 以 docs/demo 的四张同名 .card 卡片为例，演示组件级 
 | --- | --- | --- | --- |
 | 1 | 结构直接写在父组件里 | `demo.scoped.scss` | 父组件 hash |
 | 2 | 子组件 `ChildCard` | `child-card.scoped.css` | 子组件自身 hash |
-| 3 | 子组件 `InheritCard` | 无自带样式，逐层绑定父 `scopedId` | 继承父组件 hash |
+| 3 | 子组件 `InheritCard` | 无自带样式，逐层展开父 `data-v-*` | 继承父组件 hash |
 | 4 | 子组件 `GlobalCard` | 父组件引入的 `global.css` | 全局（选择器不改写） |
 
 style scoped 的含义：**当前文件里类名的样式只属于当前文件，不污染全局**。
@@ -66,18 +66,18 @@ GlobalCard）。
 （`.card[data-v-子hash]`）：两条规则各自命中自己文件产生的 DOM，同名类互不污染
 —— 父的样式命中不了这张卡，这张卡的样式也影响不到父组件。
 
-### InheritCard（子组件 · 同名 .card + 手动继承父 scopedId）
+### InheritCard（子组件 · 同名 .card + 手动展开父 data-v）
 
 <<< @/demo/components/InheritCard.tsx [InheritCard.tsx]
 
 与父**同名 `.card`**，且没有自己的 scoped 文件；想让父的 scoped 样式命中自己，
-就把父组件注入的 `scopedId` 绑到自己的 DOM 上（继承父组件的外观）。
+就把父组件默认注入的 `data-v-*` 继续展开到自己的 DOM 上（继承父组件的外观）。
 
 ::: warning 警示：继承需要逐层绑定
-组件 scoped 下，父样式会编译成带 `[data-v-父hash]` 的选择器。只把 `scopedId`
-绑到根元素时，**只有根元素**继承父样式：父样式里形如 `.card__name` /
+组件 scoped 下，父样式会编译成带 `[data-v-父hash]` 的选择器。只把 `data-v-*`
+展开到根元素时，**只有根元素**继承父样式：父样式里形如 `.card__name` /
 `.card__desc` 的内层选择器（编译后 `.card__name[data-v-父]`）命中不了不带该
-属性的子元素。因此要把 `scopedId` 展开到**每一个希望被父样式命中的标签**上
+属性的子元素。因此要把这个 scope 属性展开到**每一个希望被父样式命中的标签**上
 （结构有多少层，就需要继承多少层）。
 :::
 
@@ -86,7 +86,7 @@ GlobalCard）。
 <<< @/demo/components/GlobalCard.tsx [GlobalCard.tsx]
 
 第四张卡同样由父组件渲染、类名依然是 `.card`，但它既没有自己的 scoped 文件，
-也没有绑定父 `scopedId` —— 能命中它的只剩**父组件引入的** `global.css`：
+也没有接收并展开父 `data-v-*` —— 能命中它的只剩**父组件引入的** `global.css`：
 不带 scoped 后缀的选择器**不会被改写**，全站生效。对照即见差异：这份全局规则
 其实也命中了前三张卡，但它们各自带更高特异性的 `[data-v-*]` 规则（
 `.card[data-v-父]` / `.card[data-v-子]`），把全局样式覆盖掉了；只有 GlobalCard
