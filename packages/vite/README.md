@@ -175,14 +175,8 @@ interface JsxScopedViteOptions {
   scopedAttr?: (hash: string) => readonly [name: string, value: string]
   /** 「变量当标签」marker 属性名，默认 'direct-scoped' */
   directAttr?: string
-  /** 会话级共享状态 registry */
-  registry?: JsxScopedRegistry
-  /** true 时本实例独占全新 registry */
-  isolated?: boolean
 }
 ```
-
-优先级：显式 `registry` > `isolated: true`（新建）> 进程级默认单例。
 
 ## 行为与边界
 
@@ -201,76 +195,8 @@ interface JsxScopedViteOptions {
 - scss/less 里的 `@import` 由编译器内联，内联内容**不会**再被追加 scope
   （与 Vue scoped 一致）；`css.preprocessorOptions.*.additionalData` 照常生效；
 - 内联 `<style scoped>` 必须是静态文本；组件热更新时联动刷新对应样式模块。
-
-## 可编程复用（JsxScopedPipeline）
-
-插件的编排逻辑被抽成可实例化的 `JsxScopedPipeline`（Vite 插件内部即用它），
-可脱离 Vite hook 直接复用——典型场景：把「md 页面生成的 TSX 文本」按组件处理，
-`componentFilePath` 直接传 md 路径即可（配合 `bindViteConfig` 解析 root；不要求是
-真实 JSX 文件，也不会读磁盘）：
-
-```ts
-import { createJsxScopedPipeline } from '@10coding/vite-plugin-jsx-scoped'
-
-const pipeline = createJsxScopedPipeline()
-
-// md → TSX 文本（含 <style scoped>）
-const result = pipeline.transform(tsxText, '/abs/path/page.md')
-// => { enabled, code, map, warnings, scopeAttr, scopeHash, virtualIds }
-
-// 内联样式已在 transform 时登记：load 优先取登记内容，不依赖磁盘
-const css = await pipeline.load(result.virtualIds[0]) // 已追加 [data-v-{hash}]
-```
-
-要点：
-
-- `transform(code, componentFilePath, parserFilename?)`：md 路径缺省会按 TSX 语法
-  解析；`parserFilename` 可在组件路径与实际语法来源不一致时显式指定；
-- filepath hash 使用 `root`：Vite 插件取 `config.root`；未调用 `bindViteConfig`
-  的编程式实例默认 `process.cwd()`；
-- 返回 `warnings: string[]`（无法解析的导入、解析失败等提示），绑定 Vite config 时
-  同时写入 `config.logger`，编程式调用方可只消费返回值；
-- 解析失败时 `enabled=false` 且带 `parseError` 字段；
-- `virtualIds` 不含 `\0` 前缀，可用导出的 `parseVirtualId(id)` 反解成
-  `{ kind: 'file'|'inline', cssRealPath/componentFilePath, index }`；
-- **实例状态即会话状态，存在可共享的 registry 中**：内联样式登记、scoped 文件
-  归属、HMR 失效映射、提示去重统一存放在 `JsxScopedRegistry` 内。请对共享同一
-  registry 的实例传入唯一且稳定的 `componentFilePath`；
-- **跨实例共享（进程级默认单例）**：未显式传 `registry` 且未开 `isolated` 的实例
-  默认共享 `getDefaultJsxScopedRegistry()` 返回的进程级单例，因此「编译管线 A
-  的 `transform` 登记的内联样式」可被「另一插件实例 B 的 `load`」直接读取：
-
-  ```ts
-  import {
-    createJsxScopedPipeline,
-    createJsxScopedRegistry,
-  } from '@10coding/vite-plugin-jsx-scoped'
-
-  // A: 编译管线（例如 vitepress md → TSX）
-  const core = createJsxScopedPipeline() // 共享默认单例
-  const { code, virtualIds } = core.transform(tsxText, '/abs/path/page.md')
-
-  // B: 站点 Vite 插件（同一进程内的另一实例）——无需同实例即可 load
-  const site = createJsxScopedPipeline() // 共享同一默认单例
-  const css = await site.load(virtualIds[0])
-  ```
-
-- **需要隔离时**：传 `registry: createJsxScopedRegistry()`（自建一份全新状态，
-  可与其它实例显式共享同一份），或开 `isolated: true`（本实例独占全新状态，
-  适合并行测试/多份互不干扰的编译）。优先级：`registry` > `isolated` > 默认单例；
-- **会话结束请清理**：registry 持有全部会话状态（文件归属 / HMR 失效映射 /
-  内联登记 / 提示去重），默认不自动清空。Vite 插件只会在 `isolated: true`
-  （本插件独占 registry）时，于 dev server `close` 与单次 build
-  （`closeBundle`，watch 模式除外）后自动 `dispose()`；**默认进程级单例可能
-  与其它实例共享（如 vitepress-react 核心 md 管线），单个插件绝不可擅自清空**
-  ——否则会抹掉其它实例刚 transform 登记的内联样式，导致后续 load 扑空。
-  显式传入 `options.registry` 时生命周期归调用方，插件不自动清理。编程式/测试
-  场景在 teardown 手动调用 `pipeline.registry.reset()`（`dispose()` 是语义别名）。
-  清空后旧虚拟 id 无法 load（得到友好错误）；Map/Set 引用保留，实例可继续复用。
-  注意：仅在没有其它活跃会话共享同一 registry 时清理；
-- 外部的 css 产物若要享受 dev 注入 + HMR + build 抽取，需让产物代码 import 上述
-  `virtualIds`，且本插件在该 Vite 应用中以相同选项注册（`resolveId`/`load`
-  由它提供）。
+- 插件不对外暴露可编程 pipeline / registry；需要脱离 Vite 自行编排时，直接使用
+  `@10coding/plugin-jsx-scoped` 与 `@10coding/postcss-jsx-scoped` 两个包。
 
 ## 原理速览
 

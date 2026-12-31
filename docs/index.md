@@ -25,6 +25,6 @@ features:
     details: plugin-jsx-scoped / postcss-jsx-scoped / vite-plugin-jsx-scoped
   - title: 虚拟 css 模块
     details: 交给 Vite 原生管线——dev 注入、HMR、build 产物全部开箱即用
-  - title: 可编程复用
-    details: JsxScopedPipeline + 会话 registry，可在任意生成代码场景单独调用
+  - title: 可自行组合
+    details: 需要脱离 Vite 编排时，直接组合 plugin-jsx-scoped 与 postcss-jsx-scoped
 ---

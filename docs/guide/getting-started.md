@@ -16,7 +16,7 @@ jsx-scoped 给 **JSX/TSX（React 等）** 提供 Vue-like 的组件级样式隔�
 | --- | --- |
 | `@10coding/plugin-jsx-scoped` | JSX 侧：分析 + hash 工具 + Babel 注入插件 |
 | `@10coding/postcss-jsx-scoped` | CSS 侧：选择器追加 `[data-v-{hash}]` |
-| `@10coding/vite-plugin-jsx-scoped` | 编排：transform / 虚拟 css 模块 / 预处理器 / HMR / 可编程 `JsxScopedPipeline` |
+| `@10coding/vite-plugin-jsx-scoped` | Vite 集成：transform / 虚拟 css 模块 / 预处理器 / HMR |
 
 特性速览：
 

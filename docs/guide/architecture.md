@@ -70,17 +70,13 @@ CSS 处理而不二次预处理。
 直接抛错，避免同一组件挂多份外部样式时出现难以推理的覆盖顺序；内联
 `<style scoped>` 不计入这个限制。
 
-## HMR 与会话状态（registry）
+## HMR 与插件内部状态
 
-- 组件 / scoped 样式文件变更 → 按登记映射失效对应虚拟模块，dev 下样式随热更刷新；
-- 内联登记、归属校验、HMR 失效映射、提示去重统一存放在 `JsxScopedRegistry`；
-- 多实例默认共享**进程级单例**（跨插件上下文协作，如“编译管线 A 登记、站点插件 B
-  load”）；可用 `registry` 显式共享或 `isolated: true` 隔离（优先级：
-  `registry` > `isolated` > 默认单例）；
-- registry 提供 `reset()` / `dispose()`：会话结束（dev server close / 单次 build /
-  测试 teardown）清空状态，避免长驻进程里文件归属残留导致的误报与累积。
-  Vite 插件会在 dev server `close` 与单次 build 后自动 dispose 其自建 registry；
-  显式传入 `registry` 时生命周期归调用方。
+- 组件 / scoped 样式文件变更 → 失效对应虚拟模块，dev 下样式随热更刷新；
+- 内联样式登记、文件归属校验、HMR 失效映射、提示去重都由 Vite 插件实例内部维护，
+  不对外暴露 registry / pipeline；
+- 需要脱离 Vite 自行编排时，直接组合 Babel 包与 PostCSS 包，而不是调用 Vite 插件
+  的内部实现。
 
 ## CSS 追加规则细节
 

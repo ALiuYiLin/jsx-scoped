@@ -282,9 +282,6 @@ interface JsxScopedViteOptions {
   scopedAttr?: (hash: string) => readonly [name: string, value: string]
   /** 「变量当标签」marker 属性名，默认 'direct-scoped' */
   directAttr?: string
-  /** 会话级共享状态 registry / 是否独占新 registry */
-  registry?: JsxScopedRegistry
-  isolated?: boolean
 }
 ```
 

@@ -1,6 +1,6 @@
 ---
 title: API 参考
-description: jsx-scoped 三包 API —— plugin-jsx-scoped（babel 插件 + hash 工具）、postcss-jsx-scoped（transformScopedCss）、vite-plugin-jsx-scoped（配置项 / JsxScopedPipeline / registry / 导出类型）
+description: jsx-scoped 三包 API —— plugin-jsx-scoped（babel 插件 + hash 工具）、postcss-jsx-scoped（transformScopedCss）、vite-plugin-jsx-scoped（Vite 插件配置）
 ---
 
 # API 参考
@@ -94,19 +94,12 @@ interface JsxScopedViteOptions {
   scopedAttr?: (hash: string) => readonly [name: string, value: string]
   /** direct-scoped marker 属性名，默认 'direct-scoped' */
   directAttr?: string
-  /** 会话级共享状态 registry */
-  registry?: JsxScopedRegistry
-  /** true 时本实例独占全新 registry */
-  isolated?: boolean
 }
 ```
 
-优先级：显式 `registry` > `isolated: true`（新建）> 进程级默认单例。
-
 scope hash 采用 Vue 官方 `componentIdGenerator: 'filepath'` 模式：
 `sha256(normalize(path.relative(root, componentFilePath))).slice(0, 8)`。
-Vite 插件使用 `config.root`；未绑定 Vite config 的编程式 pipeline 使用
-`process.cwd()`。
+Vite 插件使用 `config.root`。
 
 ### scoped 样式导入的路径解析
 
@@ -125,59 +118,13 @@ Vite 插件使用 `config.root`；未绑定 Vite config 的编程式 pipeline �
 `@10coding/vite-plugin-jsx-scoped/client` 声明了 `*.scoped.{css,scss,sass,less}`
 模块类型；在 tsconfig `types` 引入即可（见[快速开始](/guide/getting-started)）。
 
-### 编程式复用：JsxScopedPipeline
+### 导出
 
-```ts
-import {
-  createJsxScopedPipeline,   // 工厂
-  JsxScopedPipeline,         // 类
-  createJsxScopedRegistry,
-  getDefaultJsxScopedRegistry,
-  parseVirtualId,
-} from '@10coding/vite-plugin-jsx-scoped'
+- 默认导出 / 命名导出：`jsxScopedVitePlugin(options?)`
+- 类型：`JsxScopedViteOptions`
 
-const core = createJsxScopedPipeline() // 默认共享进程级 registry；未绑定配置时 root = process.cwd()
-const result = core.transform(tsxText, '/abs/path/page.md')
-// result: TransformScopedResult
-// {
-//   enabled, code, map,
-//   warnings: string[], parseError?,
-//   scopeAttr?, scopeHash?,
-//   virtualIds: string[]        // 不含 \0 前缀
-// }
-
-const site = createJsxScopedPipeline()        // 另一实例共享同一单例
-const css = await site.load(result.virtualIds[0]) // 已追加 [data-v-{hash}]
-
-const parsed = parseVirtualId(result.virtualIds[0])
-// { kind: 'file'|'inline', cssRealPath/componentFilePath, index }
-```
-
-未命中 transform 登记且文件不存在时，`load` 返回带友好说明的错误。
-
-### JsxScopedRegistry（会话状态）
-
-持有 6 份状态：`cssOwners`（文件归属）、`virtualModulesByCss` 与
-`inlineModulesByComponent`（HMR 失效映射）、`inlineSourcesByComponent`
-（内联样式登记）、`scopeHashes`（filepath hash 缓存）、`warnedKeys`（提示去重）。
-
-```ts
-const R = createJsxScopedRegistry()  // 全新独立 registry（显式共享给多个实例用）
-getDefaultJsxScopedRegistry()        // 进程级默认单例
-
-R.reset()   // 清空全部会话状态（保留 Map/Set 引用，实例可继续复用）
-R.dispose() // reset 的语义别名：本 registry 不再使用
-```
-
-生命周期：Vite 插件在 dev server `close` 与单次 build（`closeBundle`，watch 模式
-除外）后自动 `dispose()` 其**自建** registry；显式传入 `options.registry` 时归调用方，
-插件不自动清理。编程式/测试在 teardown 手动调用。清空后旧虚拟 id 无法 load。
-
-### 其它导出类型
-
-`JsxScopedRegistry`、`JsxScopedViteOptions`、`ScopedAttr`、`TransformScopedResult`、
-`ParsedVirtualId` / `FileVirtualId` / `InlineVirtualId`、`SourceMapLike`、
-`AdditionalData`（vite css.preprocessorOptions 透传类型）。
+Vite 插件不对外暴露可编程 pipeline 或 registry。需要脱离 Vite 自行编排时，
+直接使用 `@10coding/plugin-jsx-scoped` 与 `@10coding/postcss-jsx-scoped`。
 
 ## 常见问题
 
